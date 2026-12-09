@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "device": "dre",
+  "default_gapps": "optional",
+  "apps": [
+    {
+      "name": "GoreeCloud Launcher",
+      "repo": "GoreeCloud/launcher",
+      "state": "candidate"
+    },
+    {
+      "name": "GoreeCloud Keyboard",
+      "state": "candidate"
+    },
+    {
+      "name": "GoreeCloud Browser",
+      "state": "candidate"
+    }
+  ],
+  "assets": {
+    "bootanimation": "generated-development-asset"
+  },
+  "privacy": {
+    "telemetry": false,
+    "automatic_install": false,
+    "automatic_flash": false
+  },
+  "release_status": "development-only"
+}
