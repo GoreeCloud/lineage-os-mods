@@ -11,3 +11,9 @@ The original boot animation generator produces an Android-format `bootanimation.
 GoreeCloud UI: consistent accessible experience; Mesh: future scoped interoperability; Identity: explicit authorization; Open Sync: app-state only; Wardveil: signature and qualification gates; GoreeShield: privacy and data minimization. Integrations are planned, not qualified.
 
 Original modifications are reserved to GoreeCloud pending an explicit publication/license decision; see [LICENSE](LICENSE). Upstream projects and assets keep separate licenses.
+
+## Build and compatibility checks
+
+Run `python3 -B tools/check_compatibility.py` to compare the pinned package identities with the current public manifest (or `--manifest PATH` for offline checks). The [compatibility workflow](https://github.com/GoreeCloud/lineage-os-mods/actions/workflows/compatibility.yml) runs daily at 12:53 UTC, on pushes, and on manual dispatch. A mismatch or unavailable manifest fails the workflow. The upstream repository separately checks publisher drift, so a matching public pin is not proof that a newer upstream candidate does not exist. Never auto-update the private lock merely to turn CI green. Preserve prior locks in Git history, qualify an exact candidate, record evidence and update deliberately.
+
+Run `python3 -B -m unittest discover -s tests -v` and `python3 -B tools/bootanimation.py /private/path/bootanimation.zip`. The generated 720x1600, 12 FPS, 12-frame Android animation asset is deterministic in the tested environment, not a recovery update. No overwrite; use a new output path. Review actual boot rendering, AVB/signing and installation/removal on the exact device before inclusion in a flashable package.
