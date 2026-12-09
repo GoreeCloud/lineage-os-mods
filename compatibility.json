@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "device": "dre",
+  "model": "DE2117",
+  "architecture": "arm64",
+  "lineage": "24.0",
+  "android": 17,
+  "build_date": "2026-12-04",
+  "source_commit": "9205ae9760b2676735b0bc12fbe62fb30a98f465",
+  "qualification": "metadata-only; no physical-device or recovery acceptance",
+  "files": [
+    {
+      "name": "lineage-24.0-20261204-nightly-dre-signed.zip",
+      "size": 1352275724,
+      "sha256": "b96f35112e17bbfad589e53b34bc1545d5bece423a75511391b4dba81b83f2af"
+    },
+    {
+      "name": "boot.img",
+      "size": 100663296,
+      "sha256": "2876b23591c17f1ea6a9bd5952eb3b995b95422df0111559850abb3af87fbfbf"
+    },
+    {
+      "name": "dtbo.img",
+      "size": 8388608,
+      "sha256": "865afbf6a12b3bb9628b98be8c85b3979b78725f7f4a8587e5bb5489309bc0f8"
+    },
+    {
+      "name": "super_empty.img",
+      "size": 5184,
+      "sha256": "7f2cb16420dd136a57101a38f691841f783210b6a65e5b66119964d7774336a3"
+    },
+    {
+      "name": "vbmeta.img",
+      "size": 8192,
+      "sha256": "924beadb82fa469f4d808248e2397e310caadd0215f217a6b82b1b1f05ad92ed"
+    },
+    {
+      "name": "vendor_boot.img",
+      "size": 100663296,
+      "sha256": "414eafdcfafef57902d91502801191ac977407a4cb6d8013600a5efd2e6b808b"
+    },
+    {
+      "name": "build-manifest.xml",
+      "size": 305436,
+      "sha256": "299dbb654ace3e0b802fb6079f2e28bb33f6fde27ee3ac0f7b36078a3ff62e72"
+    },
+    {
+      "name": "MindTheGapps-17.0.0-arm64-20261127_104311.zip",
+      "size": 544284491,
+      "sha256": "3e4cbb79d9b5caf74ebbbfaacf2097a59c48ad9432eaeff4c879842fda3bbd75"
+    }
+  ]
+}
