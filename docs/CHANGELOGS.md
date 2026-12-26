@@ -4,7 +4,9 @@
 
 - New: GoreeCloud Dialer 0.4.0-dev in the system. It has its own signing key now. LineageOS's own phone app stays as a fallback.
 
-Not released and not yet installed.
+- Tested: the phone's Dialer moved from the debug key to its own key with its data, then this version was installed from recovery on a DE2117 phone. Dialer is a system app and still the default phone app.
+
+Not released, and not yet through a LineageOS update. No call was tested, because the phone has no mobile service.
 
 ## 0.2.0-dev.2 — December 26, 2026
 
