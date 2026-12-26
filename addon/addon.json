@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.3.0-dev.1",
+  "version": "0.4.0-dev.1",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -38,6 +38,22 @@
       "version_code": 20,
       "sha256": "4072a01c0824052ed38c3d514b70240683bd3ff4ce2147450350cc0a846780a2",
       "signer_sha256": "dd36777ea535e30b58f55188631feb46fd785378a5a85d1170a2ccdfd96e6929"
+    },
+    {
+      "name": "GoreeCloudContacts",
+      "package": "com.goreecloud.contacts.dav",
+      "version_name": "0.1.27",
+      "version_code": 27,
+      "sha256": "78cc8fee5d6ba4febb5a3afe9bcf46e4b048edb2064b98db1c1fdfa26a38fcf7",
+      "signer_sha256": "eff69f6998cba5865d08637f558eef9cd6a782de2ec46402a2691c77b5ca4fcd"
+    },
+    {
+      "name": "GoreeCloudGallery",
+      "package": "com.goreecloud.gallery",
+      "version_name": "0.3.0-dev",
+      "version_code": 4,
+      "sha256": "cd6c74e360690c196e53ff7537002103ff9291a8ca4279284e2e51c482905712",
+      "signer_sha256": "bada8ebcc9600bc38209cf4be3589a0b9c5c2e37521a5d03b8212d38ad3fe7b9"
     }
   ],
   "stock_removed": [

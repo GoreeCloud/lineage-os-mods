@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0-dev.1 — December 26, 2026
+
+- New: GoreeCloud Contacts 0.1.27 and Gallery 0.3.0-dev in the system, each with its own signing key. LineageOS's own Contacts and Gallery stay as fallbacks. GoreeCloud Contacts keeps its own address book, so other apps can't read its people yet.
+
+Not released and not yet installed.
+
 ## 0.3.0-dev.1 — December 26, 2026
 
 - New: GoreeCloud Dialer 0.4.0-dev in the system. It has its own signing key now. LineageOS's own phone app stays as a fallback.
