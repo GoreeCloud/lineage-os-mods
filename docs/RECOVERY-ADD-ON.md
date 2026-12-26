@@ -1,6 +1,6 @@
 # Recovery add-on
 
-Status: development. Tested on a computer and in the phone's own shell. **Not yet installed from recovery.**
+Status: development. Installed from recovery on one DE2117 phone on December 26, 2026, and checked after the restart. **Not yet tested through a LineageOS update.**
 
 The add-on is one ZIP for LineageOS recovery. It puts the apps listed in [`addon/addon.json`](../addon/addon.json) into the system, and adds a script that keeps them when LineageOS updates. A second ZIP takes them out again. It is for LineageOS 24 (Android 17) on the OnePlus Nord N200 (`dre`) only.
 
@@ -32,7 +32,7 @@ Apps that someone added to the system can be removed completely, not just turned
 
 - Only whole app folders and single settings files are accepted. The phone check refuses anything that LineageOS or another add-on put there.
 - In recovery the apps are first moved aside. They are deleted only after everything else was installed and read back, so a failure brings them back.
-- **An app that was updated since also has a normal copy with its data.** Android should keep that copy as an ordinary app after the restart. Save what you need, then remove it for good, with its data: `adb -d uninstall <package name>`.
+- **An app that was updated since also has a normal copy with its data.** Android keeps that copy as an ordinary app after the restart. Save what you need, then remove it for good, with its data: `adb -d uninstall <package name>`.
 - If the app was a default, such as the phone app or the password service, choose the new one first.
 
 The remove package below does not bring these apps back. Install them again from their own source.

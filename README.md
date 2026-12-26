@@ -6,7 +6,7 @@ Current development target: LineageOS 24.0 / Android 17 ARM64, ROM build 2026-12
 
 ## Recovery add-on
 
-One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer and Identity into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development and has not been installed from recovery yet.
+One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer and Identity into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development. It was installed from recovery on one phone, but has not been through a LineageOS update yet.
 
 ## Documents
 
@@ -19,7 +19,7 @@ The boot animation generator makes an Android-format `bootanimation.zip` for dev
 ## Governance
 GoreeCloud UI: consistent accessible experience; Mesh: future scoped interoperability; Identity: explicit authorization; Open Sync: app-state only; Wardveil: signature and qualification gates; GoreeShield: privacy and data minimization. Integrations are planned, not qualified.
 
-Original modifications are reserved to GoreeCloud pending an explicit open-source license decision; see [LICENSE](LICENSE). Upstream projects and assets keep separate licenses.
+This repository's own code, documents and assets are under the MIT license; see [LICENSE](LICENSE). The apps in the add-on, LineageOS and other projects keep their own licenses, and none of their files are stored here.
 
 ## Build and compatibility checks
 
