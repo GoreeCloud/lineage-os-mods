@@ -3,9 +3,10 @@
 ## 0.1.0-dev.2 — December 26, 2026
 
 - New: the add-on can remove other apps that were added to the system, and brings them back if the installation fails.
+- Tested: installed from recovery on a DE2117 phone.
 - Changed: the phone check uses only the phone on the USB cable, so a running emulator no longer gets in the way.
 
-Not released and not yet installed from recovery.
+Not released, and not yet tested through a LineageOS update.
 
 ## 0.1.0-dev.1 — December 26, 2026
 
@@ -14,7 +15,7 @@ Not released and not yet installed from recovery.
 - New: the six standard documents in this folder.
 - Changed: tests now run apart from the check of the published LineageOS files, so an outage elsewhere cannot fail them.
 
-Not released and not yet installed from recovery.
+Never installed. Replaced by 0.1.0-dev.2.
 
 ## December 9, 2026
 
