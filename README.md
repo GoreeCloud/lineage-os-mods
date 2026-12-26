@@ -19,7 +19,7 @@ The boot animation generator makes an Android-format `bootanimation.zip` for dev
 ## Governance
 GoreeCloud UI: consistent accessible experience; Mesh: future scoped interoperability; Identity: explicit authorization; Open Sync: app-state only; Wardveil: signature and qualification gates; GoreeShield: privacy and data minimization. Integrations are planned, not qualified.
 
-Original modifications are reserved to GoreeCloud pending an explicit open-source license decision; see [LICENSE](LICENSE). Upstream projects and assets keep separate licenses.
+This repository's own code, documents and assets are under the MIT license; see [LICENSE](LICENSE). The apps in the add-on, LineageOS and other projects keep their own licenses, and none of their files are stored here.
 
 ## Build and compatibility checks
 

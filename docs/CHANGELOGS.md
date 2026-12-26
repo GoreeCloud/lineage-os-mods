@@ -4,6 +4,7 @@
 
 - New: the add-on can remove other apps that were added to the system, and brings them back if the installation fails.
 - Tested: installed from recovery on a DE2117 phone.
+- Changed: the repository is now under the MIT license. It was "all rights reserved" before.
 - Changed: the phone check uses only the phone on the USB cable, so a running emulator no longer gets in the way.
 
 Not released, and not yet tested through a LineageOS update.
