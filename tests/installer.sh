@@ -77,6 +77,35 @@ ok "a failed write is noticed" no "$(yes_no install_all)"
 ok "it can be rolled back" yes "$(yes_no roll_back)"
 ok "everything is as before" "$BEFORE" "$(tree)"
 
+# --- Removing other apps from the system ---
+other() {
+  mkdir -p "$PROD_DIR/app/Other/lib/arm64" "$PROD_DIR/etc/sysconfig"
+  printf other > "$PROD_DIR/app/Other/Other.apk"; printf lib > "$PROD_DIR/app/Other/lib/arm64/a.so"
+  printf hide > "$PROD_DIR/etc/sysconfig/hide.xml"; printf stays > "$PROD_DIR/etc/sysconfig/stays.xml"
+  mkdir -p "$PROD_DIR/app/OtherToo"; printf too > "$PROD_DIR/app/OtherToo/OtherToo.apk"
+  printf '%s\n' product/app/Other product/etc/sysconfig/hide.xml product/app/NotThere > "$STAGE/drop.list"
+}
+fresh; other
+ok "a removal list is accepted" yes "$(yes_no check_payload)"
+ok "installing with a removal list works" yes "$(yes_no install_all)"
+ok "the other app is gone" no "$(yes_no test -e "$PROD_DIR/app/Other")"
+ok "its settings file is gone" no "$(yes_no test -e "$PROD_DIR/etc/sysconfig/hide.xml")"
+ok "a similar name stays" too "$(text_of "$PROD_DIR/app/OtherToo/OtherToo.apk")"
+ok "another settings file stays" stays "$(text_of "$PROD_DIR/etc/sysconfig/stays.xml")"
+ok "the new launcher is still installed" new-launcher "$(text_of "$T/phone/$L")"
+ok "nothing is left waiting" no "$(yes_no test -e "$PROD_DIR/$ATTIC")"
+rm -rf "$WORK"; ok "running it again works" yes "$(yes_no install_all)"
+fresh; other; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; BEFORE=$(tree)
+ok "a failure after the removal is noticed" no "$(yes_no install_all)"
+ok "the removal can be undone" yes "$(yes_no roll_back)"
+ok "the other app is back, all as before" "$BEFORE" "$(tree)"
+for bad in product/app product/app/ product/app/Other/lib product/etc product/etc/build.prop product/etc/sysconfig system/app/X \
+  product/app/../etc product/priv-app system_ext/priv-app product/overlay/X.apk; do
+  ok "removal refused: $bad" no "$(yes_no droppable "$bad")"
+done
+fresh; echo product/app/GoreeCloudLauncher > "$STAGE/drop.list"
+ok "removing what is installed is refused" no "$(yes_no check_payload)"
+
 fresh; echo "ro.build.version.sdk=36" > "$SYS_DIR/build.prop"
 ok "another Android version is refused" no "$(yes_no check_target)"
 fresh; echo "ro.lineage.version=24.0-20261106-NIGHTLY-other" > "$PROD_DIR/etc/build.prop"
@@ -130,6 +159,11 @@ export CUT=Other.apk
 update >/dev/null 2>&1
 ok "a file cut short is dropped" no "$(yes_no test -e "$NEW/product/app/Other/Other.apk")"
 ok "the others are still restored" old-launcher "$(text_of "$NEW/$L")"
+
+export CUT=none
+sed -i "s|^product/app/Other\$||" "$UPD/run.sh"
+ok "an update runs with nothing extra to keep" yes "$(yes_no update)"
+ok "then only the add-on is carried over" "$NEW/$L" "$(find "$NEW" -type f)"
 
 rm -rf "$T/phone" "$T/stage" "$T/work" "$UPD" "$T/list"
 echo "$COUNT checks, $FAILED failed"

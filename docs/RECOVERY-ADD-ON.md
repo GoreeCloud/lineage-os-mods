@@ -26,15 +26,26 @@ You need Python 3 and Android build-tools. Put the APKs in a private folder, eac
 
 Other things you added to the system yourself can be kept through updates too. List them, one folder or file per line such as `product/app/Example`, in a private file under `local/`, which Git ignores, and add `--keep local/keep.txt`. The add-on does not install or remove these.
 
+## Remove other apps from the system
+
+Apps that someone added to the system can be removed completely, not just turned off. List each app's folder, such as `product/app/Example`, or a settings file in `product/etc/sysconfig/`, in a private file under `local/` and add `--drop local/drop.txt` to the build.
+
+- Only whole app folders and single settings files are accepted. The phone check refuses anything that LineageOS or another add-on put there.
+- In recovery the apps are first moved aside. They are deleted only after everything else was installed and read back, so a failure brings them back.
+- **An app that was updated since also has a normal copy with its data.** Android should keep that copy as an ordinary app after the restart. Save what you need, then remove it for good, with its data: `adb -d uninstall <package name>`.
+- If the app was a default, such as the phone app or the password service, choose the new one first.
+
+The remove package below does not bring these apps back. Install them again from their own source.
+
 ## Install
 
 1. Make a backup of what matters on the phone.
 2. Connect the phone and check it. This also saves the files that would be replaced:
 
-       python3 -B -m tools.phone out/addon.zip --keep local/keep.txt --backup /private/before
+       python3 -B -m tools.phone out/addon.zip --backup /external/before
 
-3. Restart into recovery's sideload screen: `adb reboot sideload`. If it does not open by itself, choose **Apply update**, then **Apply from ADB**.
-4. Send the package: `adb sideload out/addon.zip`.
+3. Restart into recovery's sideload screen: `adb -d reboot sideload`. If it does not open by itself, choose **Apply update**, then **Apply from ADB**.
+4. Send the package: `adb -d sideload out/addon.zip`.
 5. Recovery says that the signature could not be verified, because it trusts only LineageOS's own key. Compare the checksum from step 2's build first, then choose **Yes**.
 6. Wait for **Done**, go back and choose **Reboot system now**.
 

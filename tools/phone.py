@@ -14,6 +14,8 @@ import zipfile
 from tools import addon
 
 MIN_BATTERY = 40
+# LineageOS gives all its own system files this one date.
+ROM_DATE = 1230768000
 
 
 class Phone:
@@ -21,11 +23,12 @@ class Phone:
         self.adb = adb
 
     def _run(self, *args, timeout=120):
-        return subprocess.run([self.adb, *args], capture_output=True, text=True, timeout=timeout)
+        # -d: the phone on the USB cable, never an emulator that also runs.
+        return subprocess.run([self.adb, "-d", *args], capture_output=True, text=True, timeout=timeout)
 
     def devices(self):
-        lines = self._run("devices").stdout.splitlines()[1:]
-        return [line.split()[1] for line in lines if len(line.split()) == 2]
+        lines = [line.split() for line in self._run("devices", "-l").stdout.splitlines()[1:]]
+        return [words[1] for words in lines if any(w.startswith("usb:") for w in words)]
 
     def shell(self, command):
         return self._run("shell", command).stdout.replace("\r", "").strip()
@@ -49,7 +52,24 @@ def free_kb(phone, folder):
     return int(fields[3])
 
 
-def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backup=None):
+def check_drop(phone, drop):
+    """Refuse to remove anything that LineageOS or another add-on put there."""
+    problems, notes = [], []
+    others = phone.shell("for f in /system/addon.d/*.sh; do case $f in *goreecloud*) ;; *) cat $f ;; esac; done").splitlines()
+    for entry in drop:
+        date = phone.shell(f"stat -c %Y /{entry} 2>/dev/null")
+        if not date:
+            notes.append(f"already gone: {entry}")
+        elif int(date) == ROM_DATE:
+            problems.append(f"part of LineageOS itself, not removed: {entry}")
+        elif any(line == entry or line.startswith(entry + "/") for line in others):
+            problems.append(f"belongs to another add-on, not removed: {entry}")
+        else:
+            notes.append(f"will be removed from the system: {entry}")
+    return problems, notes
+
+
+def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backup=None, drop=()):
     """Return (problems, notes)."""
     problems, notes = [], []
     if phone.devices() != ["device"]:
@@ -95,8 +115,17 @@ def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backu
     for entry in keep:
         if phone.shell(f"[ -e /{entry} ] && echo yes") != "yes":
             problems.append(f"to be kept, but not on the phone: {entry}")
+    more, about = check_drop(phone, drop)
+    problems += more
+    notes += about
     if backup is not None and not problems:
         backup.mkdir(mode=0o700)
+        for entry in drop:
+            if phone.shell(f"[ -e /{entry} ] && echo yes") == "yes":
+                copy = backup / entry
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                phone.pull("/" + entry, copy)
+                notes.append(f"saved {entry}")
         for entry in listed:
             if phone.shell(f"[ -f /{entry['path']} ] && echo yes") == "yes":
                 copy = backup / entry["path"]
@@ -122,7 +151,7 @@ def main():
             if {e["path"]: e["sha256"] for e in listed if e["path"] != addon.SCRIPT_PATH} != expected:
                 raise ValueError("the package was not built from this addon.json")
         problems, notes = examine(Phone(args.adb), config, listed, addon.read_keep(args.keep),
-                                  addon.build_tools(args.build_tools), backup=args.backup)
+                                  addon.build_tools(args.build_tools), backup=args.backup, drop=settings["drop"])
         for note in notes:
             print(" ", note)
         for problem in problems:

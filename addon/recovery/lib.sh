@@ -3,13 +3,15 @@
 #
 # Sourced by update-binary in recovery, and by the tests with temporary folders.
 # Nothing here mounts anything or names a real partition. The caller sets:
-#   STAGE     unpacked package: addon.conf, payload.list, payload/
+#   STAGE     unpacked package: addon.conf, payload.list, drop.list, payload/
 #   WORK      private scratch folder for the journal and the old files
 #   SYS_DIR   where /system is, PROD_DIR where /product is, EXT_DIR /system_ext
 #   LABEL     "yes" to set owner and SELinux label (recovery), "no" in tests
 # payload.list lines are "<sha256> <bytes> <path>", path like product/app/X/X.apk
 
 RECEIPT=product/etc/goreecloud/addon.list
+# Dropped apps wait here, on their own partition, until everything else is done.
+ATTIC=.goreecloud-dropped
 FILE_LABEL=u:object_r:system_file:s0
 
 say() { echo "$1"; }
@@ -38,6 +40,23 @@ real_path() {
     product/*) echo "$PROD_DIR/${1#product/}" ;;
     system_ext/*) echo "$EXT_DIR/${1#system_ext/}" ;;
     system/*) echo "$SYS_DIR/${1#system/}" ;;
+  esac
+}
+
+# What may be dropped: one app's whole folder, or one settings file.
+droppable() {
+  safe_path "$1" || return 1
+  case "$1" in
+    product/app/*/*|product/priv-app/*/*|system_ext/priv-app/*/*|product/etc/sysconfig/*/*) return 1 ;;
+    product/app/?*|product/priv-app/?*|system_ext/priv-app/?*|product/etc/sysconfig/?*.xml) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+attic_path() {
+  case "$1" in
+    product/*) echo "$PROD_DIR/$ATTIC/${1#product/}" ;;
+    system_ext/*) echo "$EXT_DIR/$ATTIC/${1#system_ext/}" ;;
   esac
 }
 
@@ -78,6 +97,12 @@ check_payload() {
     [ "$(hash_of "$STAGE/payload/$path")" = "$sum" ] || { say "Damaged file: $path"; return 1; }
     count=$((count + 1))
   done < "$STAGE/payload.list"
+  if [ -f "$STAGE/drop.list" ]; then
+    while read -r path; do
+      droppable "$path" || { say "Refused to remove: $path"; return 1; }
+      cut -d' ' -f3 "$STAGE/payload.list" | grep -Fq "$path/" && { say "Both installed and removed: $path"; return 1; }
+    done < "$STAGE/drop.list"
+  fi
   say "$count files checked."
 }
 
@@ -156,18 +181,38 @@ drop_empty_dir() {
   drop_empty_dir "$(dirname "$1")"
 }
 
+empty_attic() { rm -rf "${PROD_DIR:?}/$ATTIC" "${EXT_DIR:?}/$ATTIC"; }
+
+# Move apps out of the system. A move is instant and can be undone completely.
+drop_others() {
+  local path away
+  [ -f "$STAGE/drop.list" ] || return 0
+  empty_attic || return 1
+  while read -r path; do
+    [ -e "$(real_path "$path")" ] || { say "Already gone: $path"; continue; }
+    away=$(attic_path "$path")
+    mkdir -p "$(dirname "$away")" || return 1
+    echo "moved $path" >> "$WORK/journal"
+    mv "$(real_path "$path")" "$away" || { say "Could not remove $path"; return 1; }
+    say "Removed ${path##*/}"
+  done < "$STAGE/drop.list"
+}
+
 roll_back() {
   local kind path dest bad=0
   [ -f "$WORK/journal" ] || return 0
   while read -r kind path; do
     dest=$(real_path "$path")
-    if [ "$kind" = old ]; then
+    if [ "$kind" = moved ]; then
+      [ -e "$dest" ] || mv "$(attic_path "$path")" "$dest" || { say "Could not restore $path"; bad=1; }
+    elif [ "$kind" = old ]; then
       put_file "$WORK/old/$path" "$dest" "$(hash_of "$WORK/old/$path")" || { say "Could not restore $path"; bad=1; }
     else
       rm -f "$dest"
       drop_empty_dir "$(dirname "$path")"
     fi
   done < "$WORK/journal"
+  [ "$bad" = 0 ] && empty_attic
   sync
   return $bad
 }
@@ -202,6 +247,7 @@ start_journal() {
 install_all() {
   local sum size path
   start_journal || return 1
+  drop_others || return 1
   remove_retired || return 1
   while read -r sum size path; do
     remember "$path" || { say "Could not save the old $path"; return 1; }
@@ -213,6 +259,9 @@ install_all() {
   while read -r sum size path; do
     [ "$(hash_of "$(real_path "$path")")" = "$sum" ] || { say "Read back failed: $path"; return 1; }
   done < "$STAGE/payload.list"
+  # The last step, after which the dropped apps cannot come back.
+  empty_attic || say "Some space could not be freed."
+  sync
 }
 
 # Removes exactly what the receipt on the phone lists, and nothing changed since.

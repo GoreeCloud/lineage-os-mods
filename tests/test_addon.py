@@ -68,6 +68,29 @@ class Keep(unittest.TestCase):
             self.read("product/app/Own", ["product/app/Own/Own.apk"])
 
 
+class Drop(unittest.TestCase):
+    def read(self, text, own=(), keep=()):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "drop.txt"
+            path.write_text(text)
+            return addon.read_drop(path, own, keep)
+
+    def test_entries(self):
+        good = ["product/app/Example", "product/priv-app/Example", "system_ext/priv-app/Example", "product/etc/sysconfig/x.xml"]
+        self.assertEqual(self.read("# note\n" + "\n".join(good + good[:1])), good)
+        self.assertEqual(addon.read_drop(None), [])
+
+    def test_refused(self):
+        for bad in ("product/app", "product/app/X/lib", "system/app/X", "vendor/app/X", "product/app/../etc",
+                    "product/etc/build.prop", "product/etc/sysconfig", "/product/app/X", "product/app/X/", "product/overlay/X.apk"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.read(bad)
+        with self.assertRaises(ValueError):
+            self.read("product/app/Own", own=["product/app/Own/Own.apk"])
+        with self.assertRaises(ValueError):
+            self.read("product/app/Example", keep=["product/app/Example"])
+
+
 class ApkGate(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -120,6 +143,11 @@ class Package(unittest.TestCase):
         self.assertIn("\n" + addon.RECEIPT_PATH + "\n", script)
         self.assertNotIn("@", script)
 
+    def test_removal_list_is_in_the_package(self):
+        settings, _ = addon.check_package(addon.package_bytes(self.config, "install", self.apks, drop=["product/app/Example"]))
+        self.assertEqual(settings["drop"], ["product/app/Example"])
+        self.assertEqual(addon.check_package(addon.package_bytes(self.config, "install", self.apks))[0]["drop"], [])
+
     def test_remove_package_has_no_payload(self):
         settings, listed = addon.check_package(addon.package_bytes(self.config, "remove"))
         self.assertEqual((settings["mode"], listed), ("remove", []))
@@ -155,10 +183,10 @@ class PhoneCheck(unittest.TestCase):
         self.config = addon.load_config()
         self.apps = {a["package"]: a for a in self.config["apps"]}
 
-    def problems(self, keep=(), device=None, listed=(), **changes):
+    def problems(self, keep=(), device=None, listed=(), drop=(), **changes):
         def inspect(path, tools):
             return identity(self.apps[path.name.rsplit(".", 2)[0]], **changes)
-        return phone.examine(device or FakePhone(self.config), self.config, list(listed), keep, None, inspect)[0]
+        return phone.examine(device or FakePhone(self.config), self.config, list(listed), keep, None, inspect, drop=drop)[0]
 
     def test_matching_phone(self):
         self.assertEqual(self.problems(), [])
@@ -179,6 +207,21 @@ class PhoneCheck(unittest.TestCase):
 
     def test_other_signer_would_erase_data(self):
         self.assertEqual(len(self.problems(signers=["0" * 64])), len(self.apps))
+
+    def test_only_own_additions_can_be_removed(self):
+        answers = {"stat -c %Y /product/app/Added 2>/dev/null": "11424000", "stat -c %Y /product/app/Stock 2>/dev/null": "1230768000",
+                   "stat -c %Y /product/app/Gapp 2>/dev/null": "11424000",
+                   "for f in /system/addon.d/*.sh; do case $f in *goreecloud*) ;; *) cat $f ;; esac; done": "product/app/Gapp/Gapp.apk"}
+        for name, count in (("Added", 0), ("Stock", 1), ("Gapp", 1), ("Gone", 0)):
+            with self.subTest(name=name):
+                self.assertEqual(len(self.problems(device=FakePhone(self.config, **answers), drop=[f"product/app/{name}"])), count)
+
+    def test_an_emulator_is_not_the_phone(self):
+        class Adb(phone.Phone):
+            def _run(self, *args, timeout=120):
+                text = "List of devices attached\nemulator-5590 device product:sdk\nabc device usb:1-9 product:x\n\n"
+                return subprocess.CompletedProcess(args, 0, text, "")
+        self.assertEqual(Adb().devices(), ["device"])
 
     def test_missing_kept_entry(self):
         self.assertEqual(len(self.problems(keep=["product/app/Example"])), 1)

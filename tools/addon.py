@@ -1,7 +1,7 @@
 """Build or check the GoreeCloud add-on package for LineageOS recovery.
 
 The package installs the apps named in addon/addon.json into the system, or
-removes them again. APKs are given at build time and never kept in this
+removes them again. It can also remove other apps that were added to the system. APKs are given at build time and never kept in this
 repository. Each one must match its reviewed checksum, package, version and
 signer, and must not be a debug build.
 """
@@ -87,6 +87,27 @@ def read_keep(path, own=()):
     return entries
 
 
+def read_drop(path, own=(), keep=()):
+    """Other additions to take out of the system: an app's folder or a settings file."""
+    if path is None:
+        return []
+    entries = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if ".." in entry or not re.fullmatch(
+                r"(product/(priv-)?app|system_ext/priv-app)/[A-Za-z0-9._+-]+|product/etc/sysconfig/[A-Za-z0-9._+-]+\.xml", entry):
+            raise ValueError(f"cannot be removed: {entry}")
+        if any(p == entry or p.startswith(entry + "/") for p in own):
+            raise ValueError(f"the add-on installs this itself: {entry}")
+        if any(k == entry or k.startswith(entry + "/") for k in keep):
+            raise ValueError(f"both kept and removed: {entry}")
+        if entry not in entries:
+            entries.append(entry)
+    return entries
+
+
 def build_tools(explicit=None):
     """Newest Android build-tools folder that has both needed programs."""
     if explicit:
@@ -165,7 +186,7 @@ def conf(config, mode):
             f"sdk={target['sdk']}\nlineage_major={target['lineage_major']}\n").encode()
 
 
-def package_bytes(config, mode, apks=None, keep=()):
+def package_bytes(config, mode, apks=None, keep=(), drop=()):
     """apks maps a package name to its already checked bytes."""
     entries = [("addon.conf", conf(config, mode)), ("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
     if mode == "install":
@@ -175,6 +196,8 @@ def package_bytes(config, mode, apks=None, keep=()):
         order = sorted(p for p in payload if p != SCRIPT_PATH) + [SCRIPT_PATH]
         listing = "".join(f"{sha256(payload[p])} {len(payload[p])} {p}\n" for p in order)
         entries.append(("payload.list", listing.encode()))
+        if drop:
+            entries.append(("drop.list", "".join(f"{d}\n" for d in drop).encode()))
         entries += [("payload/" + p, payload[p]) for p in order]
     elif mode != "remove":
         raise ValueError("mode must be install or remove")
@@ -194,6 +217,7 @@ def check_package(data):
         if len(names) != len(set(names)) or z.testzip():
             raise ValueError("damaged package")
         settings = dict(line.split("=", 1) for line in z.read("addon.conf").decode().splitlines())
+        settings["drop"] = z.read("drop.list").decode().splitlines() if "drop.list" in names else []
         listed = []
         if settings["mode"] == "install":
             for line in z.read("payload.list").decode().splitlines():
@@ -219,6 +243,7 @@ def main():
     build.add_argument("--mode", choices=["install", "remove"], default="install")
     build.add_argument("--apks", type=Path, help="folder with <package name>.apk for every listed app")
     build.add_argument("--keep", type=Path, help="private list of other additions the update script must keep")
+    build.add_argument("--drop", type=Path, help="private list of other additions to remove from the system")
     build.add_argument("--build-tools", type=Path)
     check = commands.add_parser("check", help="read a finished package back")
     check.add_argument("package", type=Path)
@@ -226,14 +251,18 @@ def main():
     try:
         config = load_config()
         if args.command == "build":
-            apks, keep = {}, []
+            apks, keep, drop = {}, [], []
             if args.mode == "install":
                 if not args.apks:
                     raise ValueError("--apks is required")
-                keep = read_keep(args.keep, [app_path(a) for a in config["apps"]] + [RECEIPT_PATH])
+                own = [app_path(a) for a in config["apps"]] + [RECEIPT_PATH]
+                keep = read_keep(args.keep, own)
+                drop = read_drop(args.drop, own, keep)
                 tools = build_tools(args.build_tools)
                 apks = {a["package"]: check_apk(a, args.apks / f"{a['package']}.apk", tools) for a in config["apps"]}
-            data = package_bytes(config, args.mode, apks, keep)
+            elif args.keep or args.drop:
+                raise ValueError("--keep and --drop belong to an install package")
+            data = package_bytes(config, args.mode, apks, keep, drop)
             check_package(data)
             publish(args.package, data)
         else:
@@ -245,6 +274,8 @@ def main():
               f"SDK {settings['sdk']}: {len(listed)} files, {len(data)} bytes")
         for entry in listed:
             print(f"  {entry['path']}")
+        for entry in settings["drop"]:
+            print(f"  removes {entry}")
         print("SHA-256:", sha256(data))
         return 0
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, subprocess.SubprocessError) as error:
