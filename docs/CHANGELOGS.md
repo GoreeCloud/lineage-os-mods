@@ -1,0 +1,21 @@
+# Changes
+
+## 0.1.0-dev.2 — December 26, 2026
+
+- New: the add-on can remove other apps that were added to the system, and brings them back if the installation fails.
+- Changed: the phone check uses only the phone on the USB cable, so a running emulator no longer gets in the way.
+
+Not released and not yet installed from recovery.
+
+## 0.1.0-dev.1 — December 26, 2026
+
+- New: a recovery add-on with GoreeCloud Launcher 0.20.32, APK Installer 0.3.0-dev and Identity 0.1.0-dev, a matching remove package, and a script that keeps both the add-on and privately listed items through LineageOS updates.
+- New: a check of the connected phone before anything is installed.
+- New: the six standard documents in this folder.
+- Changed: tests now run apart from the check of the published LineageOS files, so an outage elsewhere cannot fail them.
+
+Not released and not yet installed from recovery.
+
+## December 9, 2026
+
+- Compatibility list, daily check, boot animation generator and resource pack.

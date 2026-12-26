@@ -1,0 +1,104 @@
+#!/sbin/sh
+# GoreeCloud add-on installer for LineageOS recovery.
+# Recovery starts it as: update-binary <version> <output fd> <package.zip>
+# It mounts, checks, then calls lib.sh. All checks run before the first write.
+
+OUT="/proc/self/fd/$2"
+ZIP="$3"
+BASE=/tmp/goreecloud-addon
+STAGE="$BASE/stage"
+WORK="$BASE/work"
+SYS_MNT=/mnt/system
+SYS_DIR="$SYS_MNT/system"
+PROD_DIR=/product
+EXT_DIR=/system_ext
+LABEL=yes
+
+ui() {
+  echo "ui_print $1" > "$OUT"
+  echo "ui_print" > "$OUT"
+}
+
+unmount_all() {
+  sync
+  umount "$EXT_DIR" 2>/dev/null
+  umount "$PROD_DIR" 2>/dev/null
+  umount "$SYS_MNT" 2>/dev/null
+}
+
+stop() {
+  ui "$1"
+  ui "Nothing was changed."
+  unmount_all
+  rm -rf "$BASE"
+  exit 1
+}
+
+mount_part() {
+  # $1 partition name, $2 mount point
+  local block="/dev/block/mapper/$1$SLOT"
+  [ -b "$block" ] || { ui "Partition $1$SLOT was not found."; return 1; }
+  blockdev --setrw "$block" || return 1
+  [ -d "$2" ] || mkdir -p "$2" || return 1
+  mount -t ext4 -o rw "$block" "$2"
+}
+
+undo_and_stop() {
+  ui "$1 Putting the old files back."
+  roll_back && stop "The old files are back."
+  ui "Some old files could not be put back."
+  ui "Install LineageOS again from recovery before you restart."
+  unmount_all
+  exit 1
+}
+
+ui "GoreeCloud add-on"
+rm -rf "$BASE"
+mkdir -p "$STAGE" "$WORK" || stop "Could not create the work folder."
+chmod 0700 "$BASE"
+unzip -o -q "$ZIP" -d "$STAGE" || stop "Could not unpack the package."
+[ -f "$STAGE/lib.sh" ] || stop "The package is incomplete."
+# shellcheck source=addon/recovery/lib.sh
+. "$STAGE/lib.sh"
+say() { ui "$1"; }
+
+need_tools || stop "This recovery cannot run the installer."
+for t in blockdev chcon chown getprop mount umount; do
+  command -v "$t" >/dev/null 2>&1 || stop "Recovery has no '$t' command."
+done
+
+MODE=$(prop "$STAGE/addon.conf" mode)
+case "$MODE" in install|remove) ;; *) stop "The package has no valid mode." ;; esac
+ui "Version $(prop "$STAGE/addon.conf" version), $MODE"
+[ "$(getprop ro.boot.dynamic_partitions)" = true ] || stop "This phone's partition layout is not supported."
+SLOT=$(getprop ro.boot.slot_suffix)
+case "$SLOT" in _a|_b) ;; *) stop "Could not tell which system slot is active." ;; esac
+
+if [ "$MODE" = install ]; then
+  ui "Checking the package"
+  check_payload || stop "The package failed its check."
+fi
+
+ui "Opening the system"
+unmount_all
+mount_part system "$SYS_MNT" || stop "Could not open the system partition."
+[ -L "$SYS_MNT/product" ] && stop "This system has no separate product partition."
+mount_part product "$PROD_DIR" || stop "Could not open the product partition."
+mount_part system_ext "$EXT_DIR" || stop "Could not open the system_ext partition."
+check_target || stop "This package is not for this system."
+
+if [ "$MODE" = install ]; then
+  check_space || stop "Free some space first."
+  ui "Installing"
+  install_all || undo_and_stop "Installing failed."
+  ui "Installed and read back."
+else
+  ui "Removing"
+  remove_all || undo_and_stop "Removing failed."
+  ui "Removed."
+fi
+
+unmount_all
+rm -rf "$BASE"
+ui "Done. You can restart now."
+exit 0

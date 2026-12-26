@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "version": "0.1.0-dev.2",
+  "target": {
+    "device": "dre",
+    "sdk": 37,
+    "lineage_major": "24"
+  },
+  "apps": [
+    {
+      "name": "GoreeCloudLauncher",
+      "package": "com.goreecloud.launcher",
+      "version_name": "0.20.32",
+      "version_code": 79,
+      "sha256": "d1c82e5d420162f01976ce768c29408f9a19dbf17191f9fa50807ecb24bfe5c1",
+      "signer_sha256": "6225eece30a4da94e03c43889c81b1074ea34c24089893a3f8171daa1bfd4cfb"
+    },
+    {
+      "name": "GoreeCloudAPKInstaller",
+      "package": "com.goreecloud.apkinstaller",
+      "version_name": "0.3.0-dev",
+      "version_code": 8,
+      "sha256": "3f49497dad6a7b72de3f505fa522ace7e1ce7835627996b48d914e7f2333708f",
+      "signer_sha256": "6402c6d742628f7681ff5654611eaa6eefc1621254689b8e26794c2a3ae3272f"
+    },
+    {
+      "name": "GoreeCloudIdentity",
+      "package": "com.goreecloud.identity",
+      "version_name": "0.1.0-dev",
+      "version_code": 1,
+      "sha256": "d7c9c69b005205f1e94e304f83a5f9dfd9c3085f8e8787952113c4d8314a10e4",
+      "signer_sha256": "3ec9d77a05b19aa30c5853b643f6fb04cecd14ccdcf175ed76615d46387b4a04"
+    }
+  ]
+}
