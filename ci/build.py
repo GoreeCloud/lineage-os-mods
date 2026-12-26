@@ -20,10 +20,11 @@ S = lambda corner, small, scrim, gap, side, tile, mh, mv: {"notification_corner_
 C = lambda head, panel, scrim: {"shade_header_text_color": head, "shade_panel_fallback": panel, "notification_scrim_fallback": scrim}
 overlay("extreme", S(6, 6, 2, 14, 30, 4, 2, 20), {}, C("#ff000000", "#ffb0e0b0", "#fff0d0a0"), C("#ffffffff", "#ff204020", "#ff402000"))
 own = S(26, 8, 36, 4, 16, 26, 10, 10); rows = {"quick_settings_paginated_grid_num_rows": 5}
-overlay("dusk", own, rows, C("#ff1d1742", "#ffd0c7fa", "#ffe2dcff"), C("#fff1edff", "#ff3d3284", "#ff2e2568"))
-overlay("navy", own, rows, C("#ff1d1742", "#ffd9d2fb", "#ffefebff"), C("#fff1edff", "#ff17133f", "#ff0f0c2b"))
-overlay("paper", own, rows, C("#ff202020", "#ffdcdcdc", "#ffe6e6e6"), C("#fff4f4f4", "#ff343434", "#ff2a2a2a"))
+overlay("dusk", own, rows, C("#ff1d1742", "#ffded7fd", "#ffcec4f9"), C("#fff1edff", "#ff17133f", "#ff332a73"))
+overlay("navy", own, rows, {}, {})
+overlay("paper", own, rows, C("#ff202020", "#ffe2e2e2", "#ffcfcfcf"), C("#fff4f4f4", "#ff121212", "#ff363636"))
 overlay("fw", {}, {}, {"system_surface_effect_1_light": "#fffffbff", "system_surface_effect_1_dark": "#ff2b2468"}, {}, "android")
+overlay("fwp", {}, {}, {"system_surface_effect_1_light": "#ffffffff", "system_surface_effect_1_dark": "#ff303030"}, {}, "android")
 a = out / "app"; (a / "src").mkdir(parents=True)
 T = [("Quiet", "Quiet hours", "Until 7:00", "notify", 2), ("Remote", "Remote access", "Off", "commander", 1), ("Freeze", "Freeze Work", "Off", "spaces", 1), ("Ask", "Ask AI", "", "ai", 1), ("Sync", "Sync", "Offline", "spaces", 0)]
 (a / "src/T.java").write_text("package com.goreecloud.shadetest;import android.service.quicksettings.*;" + "".join(f'class {n}0{{}}' for n, *_ in T) + "abstract class T extends TileService{abstract void set(Tile t);public void onStartListening(){Tile t=getQsTile();set(t);t.updateTile();}}")

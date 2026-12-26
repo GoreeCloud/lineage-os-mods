@@ -35,7 +35,7 @@ reset() { for i in $(seq 1 $N); do sh "cmd overlay disable --user 0 com.android.
 theme() { sh "settings put secure theme_customization_overlay_packages '$1'"; sleep 8; }
 night() { sh cmd uimode night "$1"; sleep 5; }
 
-for n in extreme dusk navy paper fw; do timeout 60 "$A" push out/build/$n.apk /product/overlay/ShadeTest_$n.apk; done
+for n in extreme dusk navy paper fw fwp; do timeout 60 "$A" push out/build/$n.apk /product/overlay/ShadeTest_$n.apk; done
 timeout 60 "$A" install -r out/build/tiles.apk
 timeout 30 "$A" reboot; sleep 25; timeout 240 "$A" wait-for-device
 for _ in $(seq 1 60); do [ "$(sh getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 40; sh id | cut -c1-20
@@ -45,13 +45,15 @@ sh 'settings put global disable_window_blurs 1'
 X='custom(com.goreecloud.shadetest'
 sh "settings put secure sysui_qs_tiles 'wifi,bt,$X/.Quiet),$X/.Remote),$X/.Sync),$X/.Freeze),$X/.Ask),flashlight,rotation,alarm,airplane,screenrecord'"
 note() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running. The last check was one minute ago.'; cmd notification post -t 'Backup finished' b 'All folders are saved.'; cmd notification post -t 'Photos added' c 'Twelve new photos are in Gallery.'" >/dev/null; }
-use() { for n in extreme dusk navy paper fw; do sh cmd overlay disable --user 0 com.goreecloud.shadetest.$n; done; [ -z "$1" ] || sh cmd overlay enable --user 0 "com.goreecloud.shadetest.$1"; restart; note; sleep 3; }
+use() { for n in extreme dusk navy paper fw fwp; do sh cmd overlay disable --user 0 com.goreecloud.shadetest.$n; done; [ -z "$1" ] || sh cmd overlay enable --user 0 "com.goreecloud.shadetest.$1"; restart; note; sleep 3; }
 D='{"android.theme.customization.color_source":"preset","android.theme.customization.theme_style":"VIBRANT","android.theme.customization.system_palette":"4B3FA8","android.theme.customization.accent_color":"4B3FA8"}'
 M='{"android.theme.customization.color_source":"preset","android.theme.customization.theme_style":"MONOCHROMATIC","android.theme.customization.system_palette":"303030","android.theme.customization.accent_color":"303030"}'
-look() { sh 'cmd overlay lookup --user 0 android android:color/system_surface_effect_1_dark; cmd overlay lookup --user 0 android android:color/system_surface_effect_1_light'; }
-use extreme; sh 'settings get secure sysui_qs_tiles'; shot 30-extreme
-theme "$D"; use dusk; shot 31-dusk; night yes; shot 32-dusk-dark; night no
-use navy; look; sh cmd overlay enable --user 0 com.goreecloud.shadetest.fw; sh cmd overlay set-priority com.goreecloud.shadetest.fw highest --user 0; look; restart; night yes; sleep 5; look; shot 33-navy-dark; night no; shot 34-navy
-theme "$M"; use paper; shot 35-paper; night yes; shot 36-paper-dark; night no
+sh cmd statusbar help | grep -iE 'tile' | head
+fw() { sh cmd overlay enable --user 0 "com.goreecloud.shadetest.$1"; sh cmd overlay set-priority "com.goreecloud.shadetest.$1" highest --user 0; restart; note; sleep 3; }
+for t in cell cast dnd wallet battery controls screenrecord; do sh cmd statusbar remove-tile $t; done
+for t in Quiet Remote Sync Freeze Ask; do sh cmd statusbar add-tile "com.goreecloud.shadetest/com.goreecloud.shadetest.$t"; sleep 1; done
+sleep 4; sh 'settings get secure sysui_qs_tiles'
+theme "$D"; use dusk; fw fw; shot 41-dusk; night yes; shot 42-dusk-dark; night no
+theme "$M"; use paper; fw fwp; shot 43-paper; night yes; shot 44-paper-dark; night no
 rm -rf out/build
 timeout 20 "$A" emu kill; ls out | wc -l; echo end
