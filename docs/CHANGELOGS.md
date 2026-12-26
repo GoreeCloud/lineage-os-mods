@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.0-dev.1 — December 26, 2026
+
+- New: LineageOS's own AudioFX and FM Radio are removed from the system. The update script removes them again from every new LineageOS build.
+- Changed: Identity 0.2.0-dev replaces 0.1.0-dev.
+
+Not released.
+
 ## 0.1.0-dev.3 — December 26, 2026
 
 - Fixed: LineageOS changes two lines of the update script when it carries it over, so the remove package would have left that file behind after an update. It now recognizes exactly this change.

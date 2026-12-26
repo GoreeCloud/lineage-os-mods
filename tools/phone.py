@@ -52,14 +52,22 @@ def free_kb(phone, folder):
     return int(fields[3])
 
 
-def check_drop(phone, drop):
+def check_drop(phone, drop, stock=()):
     """Refuse to remove anything that LineageOS or another add-on put there."""
     problems, notes = [], []
+    reviewed = {s["path"]: s for s in stock}
     others = phone.shell("for f in /system/addon.d/*.sh; do case $f in *goreecloud*) ;; *) cat $f ;; esac; done").splitlines()
     for entry in drop:
         date = phone.shell(f"stat -c %Y /{entry} 2>/dev/null")
         if not date:
             notes.append(f"already gone: {entry}")
+        elif entry in reviewed:
+            # Named in addon.json on purpose. It must be exactly the app we mean.
+            owner = phone.shell(f"pm list packages -f -u --user 0 {reviewed[entry]['package']}")
+            if f"/{entry}/" not in owner or not owner.endswith("=" + reviewed[entry]["package"]):
+                problems.append(f"not the app that was reviewed: {entry}")
+            else:
+                notes.append(f"LineageOS app, will be removed and stay removed: {reviewed[entry]['name']}")
         elif int(date) == ROM_DATE:
             problems.append(f"part of LineageOS itself, not removed: {entry}")
         elif any(line == entry or line.startswith(entry + "/") for line in others):
@@ -115,7 +123,7 @@ def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backu
     for entry in keep:
         if phone.shell(f"[ -e /{entry} ] && echo yes") != "yes":
             problems.append(f"to be kept, but not on the phone: {entry}")
-    more, about = check_drop(phone, drop)
+    more, about = check_drop(phone, drop, config.get("stock_removed", []))
     problems += more
     notes += about
     if backup is not None and not problems:

@@ -48,8 +48,8 @@ real_path() {
 droppable() {
   safe_path "$1" || return 1
   case "$1" in
-    product/app/*/*|product/priv-app/*/*|system_ext/priv-app/*/*|product/etc/sysconfig/*/*) return 1 ;;
-    product/app/?*|product/priv-app/?*|system_ext/priv-app/?*|product/etc/sysconfig/?*.xml) return 0 ;;
+    product/app/*/*|product/priv-app/*/*|system_ext/app/*/*|system_ext/priv-app/*/*|product/etc/sysconfig/*/*) return 1 ;;
+    product/app/?*|product/priv-app/?*|system_ext/app/?*|system_ext/priv-app/?*|product/etc/sysconfig/?*.xml) return 0 ;;
     *) return 1 ;;
   esac
 }

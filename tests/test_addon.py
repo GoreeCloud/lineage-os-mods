@@ -44,6 +44,20 @@ class Config(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     addon.load_config(path)
 
+    def test_removed_lineageos_apps_are_checked(self):
+        good = json.loads((ROOT / "addon/addon.json").read_text())
+        self.assertEqual(addon.stock_paths(addon.load_config()), ["system_ext/priv-app/AudioFX", "system_ext/app/FM2"])
+        for key, value in (("path", "system_ext"), ("path", "system_ext/priv-app"), ("path", "system_ext/priv-app/A/oat"),
+                           ("path", "system/priv-app/Settings"), ("path", "product/app/.."), ("path", "product/app/GoreeCloudLauncher"),
+                           ("package", "com.goreecloud.launcher"), ("package", "x; rm")):
+            with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as folder:
+                bad = copy.deepcopy(good)
+                bad["stock_removed"][0][key] = value
+                path = Path(folder) / "addon.json"
+                path.write_text(json.dumps(bad))
+                with self.assertRaises(ValueError):
+                    addon.load_config(path)
+
     def test_no_apk_or_private_list_is_tracked(self):
         files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
         self.assertFalse([f for f in files if f.endswith((".apk", ".jks", ".keystore")) or f.startswith("local/")])
@@ -145,8 +159,13 @@ class Package(unittest.TestCase):
 
     def test_removal_list_is_in_the_package(self):
         settings, _ = addon.check_package(addon.package_bytes(self.config, "install", self.apks, drop=["product/app/Example"]))
-        self.assertEqual(settings["drop"], ["product/app/Example"])
-        self.assertEqual(addon.check_package(addon.package_bytes(self.config, "install", self.apks))[0]["drop"], [])
+        stock = addon.stock_paths(self.config)
+        self.assertEqual(settings["drop"], ["product/app/Example", *stock])
+        self.assertEqual(addon.check_package(addon.package_bytes(self.config, "install", self.apks))[0]["drop"], stock)
+        script = addon.update_script(["product/app/A/A.apk"], [], stock).decode()
+        self.assertIn("\n" + "\n".join(stock) + "\n", script)
+        none = addon.package_bytes({**self.config, "stock_removed": []}, "install", self.apks)
+        self.assertEqual(addon.check_package(none)[0]["drop"], [])
 
     def test_remove_package_has_no_payload(self):
         settings, listed = addon.check_package(addon.package_bytes(self.config, "remove"))
@@ -215,6 +234,16 @@ class PhoneCheck(unittest.TestCase):
         for name, count in (("Added", 0), ("Stock", 1), ("Gapp", 1), ("Gone", 0)):
             with self.subTest(name=name):
                 self.assertEqual(len(self.problems(device=FakePhone(self.config, **answers), drop=[f"product/app/{name}"])), count)
+
+    def test_a_reviewed_lineageos_app_must_be_the_one_meant(self):
+        stock = self.config["stock_removed"][0]
+        date = {f"stat -c %Y /{stock['path']} 2>/dev/null": "1230768000"}
+        ask = f"pm list packages -f -u --user 0 {stock['package']}"
+        right = f"package:/{stock['path']}/AudioFX.apk={stock['package']}"
+        for owner, count in ((right, 0), ("", 1), (right.replace("AudioFX", "Other"), 1), (right + ".more", 1)):
+            with self.subTest(owner=owner):
+                device = FakePhone(self.config, **date, **{ask: owner})
+                self.assertEqual(len(self.problems(device=device, drop=[stock["path"]])), count)
 
     def test_an_emulator_is_not_the_phone(self):
         class Adb(phone.Phone):
