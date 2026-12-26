@@ -10,3 +10,4 @@ evidence/
 .env
 __pycache__/
 *.pyc
+local/

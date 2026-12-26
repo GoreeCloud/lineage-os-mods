@@ -1,0 +1,136 @@
+#!/bin/sh
+# Tests for lib.sh and the update script, in temporary folders only.
+# Runs on a computer and, unchanged, in the phone's own shell:
+#   sh installer.sh <folder with lib.sh and 60-goreecloud.sh> <empty work folder>
+SRC="$1"
+T="$2"
+FAILED=0
+COUNT=0
+
+ok() {
+  COUNT=$((COUNT + 1))
+  if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; FAILED=$((FAILED + 1)); fi
+}
+yes_no() { if "$@" >/dev/null 2>&1; then echo yes; else echo no; fi; }
+text_of() { cat "$1" 2>/dev/null; }
+
+add() { # path, content: one file in the package
+  mkdir -p "$STAGE/payload/$(dirname "$1")"
+  printf '%s' "$2" > "$STAGE/payload/$1"
+  echo "$(sha256sum "$STAGE/payload/$1" | cut -d' ' -f1) $(stat -c %s "$STAGE/payload/$1") $1" >> "$STAGE/payload.list"
+}
+
+fresh() {
+  rm -rf "$T/phone" "$T/stage" "$T/work"
+  STAGE="$T/stage" WORK="$T/work" SYS_DIR="$T/phone/system" PROD_DIR="$T/phone/product" EXT_DIR="$T/phone/system_ext" LABEL=no
+  mkdir -p "$STAGE/payload" "$WORK" "$SYS_DIR/addon.d" "$PROD_DIR/etc" "$PROD_DIR/app/GoreeCloudLauncher" "$EXT_DIR"
+  echo "ro.build.version.sdk=37" > "$SYS_DIR/build.prop"
+  echo "ro.lineage.version=24.0-20261106-NIGHTLY-dre" > "$PROD_DIR/etc/build.prop"
+  printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\n' > "$STAGE/addon.conf"
+  printf old-launcher > "$PROD_DIR/app/GoreeCloudLauncher/GoreeCloudLauncher.apk"
+  add product/app/GoreeCloudLauncher/GoreeCloudLauncher.apk new-launcher
+  add product/app/GoreeCloudIdentity/GoreeCloudIdentity.apk identity
+  add system/addon.d/60-goreecloud.sh script
+}
+tree() { ( cd "$T/phone" && find . -type f -o -type d | sort | while read -r f; do [ -f "$f" ] && sha256sum "$f" || echo "$f"; done ) | sha256sum; }
+
+. "$SRC/lib.sh"
+L=product/app/GoreeCloudLauncher/GoreeCloudLauncher.apk
+I=product/app/GoreeCloudIdentity/GoreeCloudIdentity.apk
+
+fresh
+ok "all tools are present" yes "$(yes_no need_tools)"
+ok "the right phone is accepted" yes "$(yes_no check_target)"
+ok "a good package is accepted" yes "$(yes_no check_payload)"
+ok "there is space" yes "$(yes_no check_space)"
+ok "it installs" yes "$(yes_no install_all)"
+ok "the new launcher is in place" new-launcher "$(text_of "$T/phone/$L")"
+ok "the new app is in place" identity "$(text_of "$T/phone/$I")"
+ok "an app file can be read by all" 644 "$(stat -c %a "$T/phone/$I")"
+ok "a new app folder can be read by all" 755 "$(stat -c %a "$(dirname "$T/phone/$I")")"
+ok "the update script can run" 755 "$(stat -c %a "$SYS_DIR/addon.d/60-goreecloud.sh")"
+ok "the receipt matches the package" "$(hash_of "$STAGE/payload.list")" "$(hash_of "$T/phone/$RECEIPT")"
+ok "no half-written file is left" "" "$(find "$T/phone" -name '*.gc-new')"
+
+rm -rf "$WORK"
+ok "installing again works" yes "$(yes_no install_all)"
+
+# A later version that no longer has Identity.
+rm -rf "$WORK"; grep -v GoreeCloudIdentity "$STAGE/payload.list" > "$T/list"; cp "$T/list" "$STAGE/payload.list"
+ok "a later version installs" yes "$(yes_no install_all)"
+ok "a retired app is gone" no "$(yes_no test -e "$(dirname "$T/phone/$I")")"
+
+rm -rf "$WORK"; ok "it can be removed" yes "$(yes_no remove_all)"
+ok "the launcher folder is gone" no "$(yes_no test -e "$PROD_DIR/app/GoreeCloudLauncher")"
+ok "the update script is gone" no "$(yes_no test -e "$SYS_DIR/addon.d/60-goreecloud.sh")"
+ok "the receipt folder is gone" no "$(yes_no test -e "$PROD_DIR/etc/goreecloud")"
+ok "the system's own files stay" yes "$(yes_no test -s "$PROD_DIR/etc/build.prop")"
+rm -rf "$WORK"; ok "removing twice is refused" no "$(yes_no remove_all)"
+
+fresh; install_all >/dev/null; rm -rf "$WORK"; printf mine > "$T/phone/$I"
+ok "removing works with a changed file" yes "$(yes_no remove_all)"
+ok "a changed file is kept" mine "$(text_of "$T/phone/$I")"
+
+# Fail in the middle: the update script's folder is a file, so it cannot be written.
+fresh; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; BEFORE=$(tree)
+ok "a failed write is noticed" no "$(yes_no install_all)"
+ok "it can be rolled back" yes "$(yes_no roll_back)"
+ok "everything is as before" "$BEFORE" "$(tree)"
+
+fresh; echo "ro.build.version.sdk=36" > "$SYS_DIR/build.prop"
+ok "another Android version is refused" no "$(yes_no check_target)"
+fresh; echo "ro.lineage.version=24.0-20261106-NIGHTLY-other" > "$PROD_DIR/etc/build.prop"
+ok "another phone is refused" no "$(yes_no check_target)"
+fresh; echo "ro.lineage.version=25.0-20261106-NIGHTLY-dre" > "$PROD_DIR/etc/build.prop"
+ok "another LineageOS version is refused" no "$(yes_no check_target)"
+fresh; rm "$PROD_DIR/etc/build.prop"
+ok "a system without a version is refused" no "$(yes_no check_target)"
+
+fresh; printf new-lauNcher > "$STAGE/payload/$L"
+ok "a changed file is refused" no "$(yes_no check_payload)"
+fresh; printf longer-launcher > "$STAGE/payload/$L"
+ok "a wrong size is refused" no "$(yes_no check_payload)"
+fresh; rm "$STAGE/payload/$I"
+ok "a missing file is refused" no "$(yes_no check_payload)"
+fresh; : > "$STAGE/payload.list"
+ok "an empty list is refused" no "$(yes_no check_payload)"
+for bad in ../etc/passwd product/../../x /product/app/x vendor/app/x product//x 'product/a b' 'product/$(id)' product/app/ data/x; do
+  ok "path refused: $bad" no "$(yes_no safe_path "$bad")"
+done
+fresh; echo "$(hash_of "$STAGE/addon.conf") 999999999999 product/app/Big/Big.apk" >> "$STAGE/payload.list"
+ok "a size the shell cannot count is refused" no "$(yes_no check_space)"
+fresh
+for n in 1 2 3 4; do echo "$(hash_of "$STAGE/addon.conf") 999999999 product/app/Big$n/Big$n.apk" >> "$STAGE/payload.list"; done
+free_kb() { echo 3000000; }
+ok "a package that is too big is refused" no "$(yes_no check_space)"
+free_kb() { echo 5000000; }
+ok "the same package fits with more space" yes "$(yes_no check_space)"
+
+# --- The update script, with a stand-in for LineageOS's own functions ---
+fresh
+UPD="$T/upd"; rm -rf "$UPD"; mkdir -p "$UPD/fn"
+cat > "$UPD/fn/backuptool.functions" <<'EOF'
+backup_file() { if [ -e "$1" ]; then mkdir -p "$C/$(dirname "$1")"; cp -p "$1" "$C/$1"; fi; }
+get_output_path() { echo "$NEW/${1#"$S"/}"; }
+restore_file() { o=$(get_output_path "$1"); mkdir -p "$(dirname "$o")"; mv "$C/$1" "$o"; [ "$CUT" != "$(basename "$o")" ] || printf x > "$o"; }
+EOF
+sed -e "s|/tmp/backuptool.functions|$UPD/fn/backuptool.functions|" -e "s|chown 0:0|: chown|" \
+  -e "s|@FILES@|$L|" -e "s|@KEPT@|product/app/Other|" "$SRC/60-goreecloud.sh" > "$UPD/run.sh"
+mkdir -p "$PROD_DIR/app/Other/lib/arm64"; printf other > "$PROD_DIR/app/Other/Other.apk"; printf lib > "$PROD_DIR/app/Other/lib/arm64/a.so"
+ln -s "$PROD_DIR" "$SYS_DIR/product"
+export S="$SYS_DIR" C="$UPD/backup" NEW="$UPD/new" CUT=none
+update() { rm -rf "$C" "$NEW"; mkdir -p "$C" "$NEW/product/app"; for s in pre-backup backup post-backup pre-restore restore post-restore; do sh "$UPD/run.sh" "$s" || return 1; done; }
+ok "an update runs" yes "$(yes_no update)"
+ok "an add-on app survives" old-launcher "$(text_of "$NEW/$L")"
+ok "a kept app survives" other "$(text_of "$NEW/product/app/Other/Other.apk")"
+ok "its library survives" lib "$(text_of "$NEW/product/app/Other/lib/arm64/a.so")"
+ok "a restored folder can be read by all" 755 "$(stat -c %a "$NEW/product/app/Other/lib/arm64")"
+ok "nothing else is carried over" 3 "$(find "$NEW" -type f | wc -l | tr -d ' ')"
+export CUT=Other.apk
+update >/dev/null 2>&1
+ok "a file cut short is dropped" no "$(yes_no test -e "$NEW/product/app/Other/Other.apk")"
+ok "the others are still restored" old-launcher "$(text_of "$NEW/$L")"
+
+rm -rf "$T/phone" "$T/stage" "$T/work" "$UPD" "$T/list"
+echo "$COUNT checks, $FAILED failed"
+[ "$FAILED" = 0 ]
