@@ -26,7 +26,7 @@ fresh() {
   mkdir -p "$STAGE/payload" "$WORK" "$SYS_DIR/addon.d" "$PROD_DIR/etc" "$PROD_DIR/app/GoreeCloudLauncher" "$EXT_DIR"
   echo "ro.build.version.sdk=37" > "$SYS_DIR/build.prop"
   echo "ro.lineage.version=24.0-20261106-NIGHTLY-dre" > "$PROD_DIR/etc/build.prop"
-  printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\n' > "$STAGE/addon.conf"
+  printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\nstamp=2055000000\n' > "$STAGE/addon.conf"
   printf old-launcher > "$PROD_DIR/app/GoreeCloudLauncher/GoreeCloudLauncher.apk"
   add product/app/GoreeCloudLauncher/GoreeCloudLauncher.apk new-launcher
   add product/app/GoreeCloudIdentity/GoreeCloudIdentity.apk identity
@@ -50,6 +50,7 @@ ok "an app file can be read by all" 644 "$(stat -c %a "$T/phone/$I")"
 ok "a new app folder can be read by all" 755 "$(stat -c %a "$(dirname "$T/phone/$I")")"
 ok "the update script can run" 755 "$(stat -c %a "$SYS_DIR/addon.d/60-goreecloud.sh")"
 ok "the receipt matches the package" "$(hash_of "$STAGE/payload.list")" "$(hash_of "$T/phone/$RECEIPT")"
+ok "Android will look at the new app again" "2055000000 2055000000" "$(stat -c %Y "$T/phone/$L") $(stat -c %Y "$(dirname "$T/phone/$L")")"
 ok "no half-written file is left" "" "$(find "$T/phone" -name '*.gc-new')"
 
 rm -rf "$WORK"
@@ -116,12 +117,22 @@ fresh; other; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; BEFORE=$
 ok "a failure after the removal is noticed" no "$(yes_no install_all)"
 ok "the removal can be undone" yes "$(yes_no roll_back)"
 ok "the other app is back, all as before" "$BEFORE" "$(tree)"
-for bad in product/app product/app/ product/app/Other/lib product/etc product/etc/build.prop product/etc/sysconfig system/app/X \
+ok "a LineageOS app folder can be named" yes "$(yes_no droppable system_ext/app/Stock)"
+for bad in system_ext/app system_ext/app/Stock/oat product/app product/app/ product/app/Other/lib product/etc product/etc/build.prop product/etc/sysconfig system/app/X \
   product/app/../etc product/priv-app system_ext/priv-app product/overlay/X.apk; do
   ok "removal refused: $bad" no "$(yes_no droppable "$bad")"
 done
 fresh; echo product/app/GoreeCloudLauncher > "$STAGE/drop.list"
 ok "removing what is installed is refused" no "$(yes_no check_payload)"
+
+fresh; BEFORE=$(tree); printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\n' > "$STAGE/addon.conf"
+ok "a package without a date is refused" no "$(yes_no install_all)"
+ok "and undone" yes "$(yes_no roll_back)"
+ok "with all as before" "$BEFORE" "$(tree)"
+for bad in "" 0 1766700000 9999999999 20512224000 205122240 2051222x00 '2055000000;id'; do
+  ok "date refused: '$bad'" no "$(yes_no countable_date "$bad")"
+done
+for good in 2051222400 2067999615; do ok "date accepted: $good" yes "$(yes_no countable_date "$good")"; done
 
 fresh; echo "ro.build.version.sdk=36" > "$SYS_DIR/build.prop"
 ok "another Android version is refused" no "$(yes_no check_target)"
@@ -161,17 +172,26 @@ get_output_path() { echo "$NEW/${1#"$S"/}"; }
 restore_file() { o=$(get_output_path "$1"); mkdir -p "$(dirname "$o")"; mv "$C/$1" "$o"; [ "$CUT" != "$(basename "$o")" ] || printf x > "$o"; }
 EOF
 sed -e "s|/tmp/backuptool.functions|$UPD/fn/backuptool.functions|" -e "s|chown 0:0|: chown|" \
-  -e "s|@FILES@|$L|" -e "s|@KEPT@|product/app/Other|" "$SRC/60-goreecloud.sh" > "$UPD/run.sh"
+  -e "s|@FILES@|$L|" -e "s|@KEPT@|product/app/Other|" \
+  -e "s|@STOCK@|system_ext/priv-app/Stock|" "$SRC/60-goreecloud.sh" > "$UPD/run.sh"
 mkdir -p "$PROD_DIR/app/Other/lib/arm64"; printf other > "$PROD_DIR/app/Other/Other.apk"; printf lib > "$PROD_DIR/app/Other/lib/arm64/a.so"
 ln -s "$PROD_DIR" "$SYS_DIR/product"
 export S="$SYS_DIR" C="$UPD/backup" NEW="$UPD/new" CUT=none
-update() { rm -rf "$C" "$NEW"; mkdir -p "$C" "$NEW/product/app"; for s in pre-backup backup post-backup pre-restore restore post-restore; do sh "$UPD/run.sh" "$s" || return 1; done; }
+update() { rm -rf "$C" "$NEW"; mkdir -p "$C" "$NEW/product/app" "$NEW/system_ext/priv-app/Stock/oat" "$NEW/system_ext/priv-app/StockToo"
+  printf stock > "$NEW/system_ext/priv-app/Stock/Stock.apk"; printf too > "$NEW/system_ext/priv-app/StockToo/StockToo.apk"; for s in pre-backup backup post-backup pre-restore restore post-restore; do sh "$UPD/run.sh" "$s" || return 1; done; }
 ok "an update runs" yes "$(yes_no update)"
 ok "an add-on app survives" old-launcher "$(text_of "$NEW/$L")"
 ok "a kept app survives" other "$(text_of "$NEW/product/app/Other/Other.apk")"
 ok "its library survives" lib "$(text_of "$NEW/product/app/Other/lib/arm64/a.so")"
 ok "a restored folder can be read by all" 755 "$(stat -c %a "$NEW/product/app/Other/lib/arm64")"
-ok "nothing else is carried over" 3 "$(find "$NEW" -type f | wc -l | tr -d ' ')"
+ok "nothing else is carried over" 3 "$(find "$NEW/product" -type f | wc -l | tr -d ' ')"
+ok "a LineageOS app stays removed" no "$(yes_no test -e "$NEW/system_ext/priv-app/Stock")"
+ok "a LineageOS app with a similar name stays" too "$(text_of "$NEW/system_ext/priv-app/StockToo/StockToo.apk")"
+for bad in system_ext system_ext/priv-app system_ext/priv-app/ system_ext/priv-app/StockToo/oat system_ext/priv-app/../priv-app product/etc /; do
+  sed "s|^system_ext/priv-app/Stock\$|$bad|" "$UPD/run.sh" > "$UPD/bad.sh"
+  mv "$UPD/run.sh" "$UPD/good.sh"; mv "$UPD/bad.sh" "$UPD/run.sh"; update >/dev/null 2>&1; mv "$UPD/good.sh" "$UPD/run.sh"
+  ok "the update script refuses to remove: $bad" "too stock" "$(text_of "$NEW/system_ext/priv-app/StockToo/StockToo.apk") $(text_of "$NEW/system_ext/priv-app/Stock/Stock.apk")"
+done
 export CUT=Other.apk
 update >/dev/null 2>&1
 ok "a file cut short is dropped" no "$(yes_no test -e "$NEW/product/app/Other/Other.apk")"
@@ -180,7 +200,7 @@ ok "the others are still restored" old-launcher "$(text_of "$NEW/$L")"
 export CUT=none
 sed -i "s|^product/app/Other\$||" "$UPD/run.sh"
 ok "an update runs with nothing extra to keep" yes "$(yes_no update)"
-ok "then only the add-on is carried over" "$NEW/$L" "$(find "$NEW" -type f)"
+ok "then only the add-on is carried over" "$NEW/$L" "$(find "$NEW/product" -type f)"
 
 rm -rf "$T/phone" "$T/stage" "$T/work" "$UPD" "$T/list"
 echo "$COUNT checks, $FAILED failed"

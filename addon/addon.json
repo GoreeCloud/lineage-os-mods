@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.1.0-dev.3",
+  "version": "0.2.0-dev.2",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -26,10 +26,22 @@
     {
       "name": "GoreeCloudIdentity",
       "package": "com.goreecloud.identity",
-      "version_name": "0.1.0-dev",
-      "version_code": 1,
-      "sha256": "d7c9c69b005205f1e94e304f83a5f9dfd9c3085f8e8787952113c4d8314a10e4",
+      "version_name": "0.2.0-dev",
+      "version_code": 2,
+      "sha256": "32c3e720a3af2eb00ff93dfe48de68cada6c8d2f87af45763e2eaf40ff4cbd14",
       "signer_sha256": "3ec9d77a05b19aa30c5853b643f6fb04cecd14ccdcf175ed76615d46387b4a04"
+    }
+  ],
+  "stock_removed": [
+    {
+      "name": "AudioFX",
+      "package": "org.lineageos.audiofx",
+      "path": "system_ext/priv-app/AudioFX"
+    },
+    {
+      "name": "FM Radio",
+      "package": "com.caf.fmradio",
+      "path": "system_ext/app/FM2"
     }
   ]
 }

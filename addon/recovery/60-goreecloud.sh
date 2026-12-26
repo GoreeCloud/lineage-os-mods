@@ -22,6 +22,28 @@ cat <<EOF
 EOF
 }
 
+# Apps of LineageOS itself that must not come back with an update.
+list_stock() {
+cat <<EOF
+@STOCK@
+EOF
+}
+
+# Only whole app folders, and only in the new system.
+remove_stock() {
+  list_stock | while read -r ENTRY; do
+    case "$ENTRY" in
+      *..*|*/*/*/*) continue ;;
+      product/app/?*|product/priv-app/?*|system_ext/app/?*|system_ext/priv-app/?*) ;;
+      *) continue ;;
+    esac
+    OUT=$(get_output_path "$S/$ENTRY")
+    [ -d "$OUT" ] || continue
+    rm -rf "$OUT"
+    if [ -e "$OUT" ]; then echo "GoreeCloud: could not remove $ENTRY"; fi
+  done
+}
+
 # Everything to carry over, as it is under $1 right now.
 list_present() {
   ( cd "$1" 2>/dev/null || exit 0
@@ -66,6 +88,7 @@ case "$1" in
     echo "$FOUND" | while read -r FILE; do
       [ -n "$FILE" ] && restore_checked "$FILE"
     done
+    remove_stock
   ;;
   pre-backup|post-backup|pre-restore|post-restore)
     # Nothing to do

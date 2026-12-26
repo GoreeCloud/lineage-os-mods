@@ -1,7 +1,8 @@
 """Build or check the GoreeCloud add-on package for LineageOS recovery.
 
 The package installs the apps named in addon/addon.json into the system, or
-removes them again. It can also remove other apps that were added to the system. APKs are given at build time and never kept in this
+removes them again. It can also remove other apps that were added to the system,
+and the LineageOS apps in the reviewed stock_removed list. APKs are given at build time and never kept in this
 repository. Each one must match its reviewed checksum, package, version and
 signer, and must not be a debug build.
 """
@@ -62,7 +63,19 @@ def load_config(path=ADDON / "addon.json"):
             raise ValueError(f"listed twice: {app['package']}")
         names.add(app["name"])
         packages.add(app["package"])
+    for stock in config.get("stock_removed", []):
+        if not re.fullmatch(r"(product|system_ext)/(priv-)?app/[A-Za-z0-9._+-]+", stock["path"]) or ".." in stock["path"]:
+            raise ValueError(f"not an app folder: {stock['path']}")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][A-Za-z0-9_]*)+", stock["package"]):
+            raise ValueError(f"invalid package: {stock['package']}")
+        if stock["package"] in packages or stock["path"].rsplit("/", 1)[-1] in names:
+            raise ValueError(f"both installed and removed: {stock['package']}")
+        packages.add(stock["package"])
     return config
+
+
+def stock_paths(config):
+    return [stock["path"] for stock in config.get("stock_removed", [])]
 
 
 def app_path(app):
@@ -97,7 +110,7 @@ def read_drop(path, own=(), keep=()):
         if not entry or entry.startswith("#"):
             continue
         if ".." in entry or not re.fullmatch(
-                r"(product/(priv-)?app|system_ext/priv-app)/[A-Za-z0-9._+-]+|product/etc/sysconfig/[A-Za-z0-9._+-]+\.xml", entry):
+                r"(product|system_ext)/(priv-)?app/[A-Za-z0-9._+-]+|product/etc/sysconfig/[A-Za-z0-9._+-]+\.xml", entry):
             raise ValueError(f"cannot be removed: {entry}")
         if any(p == entry or p.startswith(entry + "/") for p in own):
             raise ValueError(f"the add-on installs this itself: {entry}")
@@ -173,25 +186,31 @@ def check_apk(app, path, tools, inspect=inspect_apk):
     return data
 
 
-def update_script(files, keep):
+def update_script(files, keep, stock=()):
     text = (ADDON / "recovery/60-goreecloud.sh").read_text(encoding="utf-8")
-    if text.count("@FILES@") != 1 or text.count("@KEPT@") != 1:
+    if any(text.count(mark) != 1 for mark in ("@FILES@", "@KEPT@", "@STOCK@")):
         raise ValueError("update script template changed")
-    return text.replace("@FILES@", "\n".join(files)).replace("@KEPT@", "\n".join(keep)).encode()
+    return text.replace("@FILES@", "\n".join(files)).replace("@KEPT@", "\n".join(keep)).replace("@STOCK@", "\n".join(stock)).encode()
 
 
-def conf(config, mode):
+def stamp(listing):
+    """A date from 2035 on for the installed app folders, different for each content."""
+    return 2051222400 + int(sha256(listing)[:6], 16)
+
+
+def conf(config, mode, listing=b""):
     target = config["target"]
     return (f"mode={mode}\nversion={config['version']}\ndevice={target['device']}\n"
-            f"sdk={target['sdk']}\nlineage_major={target['lineage_major']}\n").encode()
+            f"sdk={target['sdk']}\nlineage_major={target['lineage_major']}\nstamp={stamp(listing)}\n").encode()
 
 
 def package_bytes(config, mode, apks=None, keep=(), drop=()):
     """apks maps a package name to its already checked bytes."""
-    entries = [("addon.conf", conf(config, mode)), ("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
+    entries = [("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
     if mode == "install":
         payload = {app_path(a): apks[a["package"]] for a in config["apps"]}
-        payload[SCRIPT_PATH] = update_script(sorted(payload) + [RECEIPT_PATH], keep)
+        payload[SCRIPT_PATH] = update_script(sorted(payload) + [RECEIPT_PATH], keep, stock_paths(config))
+        drop = [*drop, *(p for p in stock_paths(config) if p not in drop)]
         # The update script goes last: it must only exist once the apps do.
         order = sorted(p for p in payload if p != SCRIPT_PATH) + [SCRIPT_PATH]
         listing = "".join(f"{sha256(payload[p])} {len(payload[p])} {p}\n" for p in order)
@@ -199,7 +218,10 @@ def package_bytes(config, mode, apks=None, keep=(), drop=()):
         if drop:
             entries.append(("drop.list", "".join(f"{d}\n" for d in drop).encode()))
         entries += [("payload/" + p, payload[p]) for p in order]
-    elif mode != "remove":
+        entries.append(("addon.conf", conf(config, mode, listing.encode())))
+    elif mode == "remove":
+        entries.append(("addon.conf", conf(config, mode)))
+    else:
         raise ValueError("mode must be install or remove")
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
