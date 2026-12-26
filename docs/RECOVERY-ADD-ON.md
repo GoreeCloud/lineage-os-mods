@@ -1,6 +1,6 @@
 # Recovery add-on
 
-Status: development. Installed from recovery on one DE2117 phone on December 26, 2026, and checked after the restart. **Not yet tested through a LineageOS update.**
+Status: development. Installed from recovery on one DE2117 phone on December 26, 2026, and checked after the restart. It also came through an update with the LineageOS Updater to the December 25 build.
 
 The add-on is one ZIP for LineageOS recovery. It puts the apps listed in [`addon/addon.json`](../addon/addon.json) into the system, and adds a script that keeps them when LineageOS updates. A second ZIP takes them out again. It is for LineageOS 24 (Android 17) on the OnePlus Nord N200 (`dre`) only.
 

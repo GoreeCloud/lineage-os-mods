@@ -10,6 +10,7 @@
 # payload.list lines are "<sha256> <bytes> <path>", path like product/app/X/X.apk
 
 RECEIPT=product/etc/goreecloud/addon.list
+UPDATE_SCRIPT=system/addon.d/60-goreecloud.sh
 # Dropped apps wait here, on their own partition, until everything else is done.
 ATTIC=.goreecloud-dropped
 FILE_LABEL=u:object_r:system_file:s0
@@ -19,7 +20,7 @@ say() { echo "$1"; }
 # Every tool used below, so a missing one is found before anything is written.
 need_tools() {
   local t
-  for t in cat chmod cp cut df dirname grep mkdir mv rm rmdir sha256sum stat sync tail tr; do
+  for t in cat chmod cp cut df dirname grep mkdir mv rm rmdir sed sha256sum stat sync tail tr; do
     command -v "$t" >/dev/null 2>&1 || { say "Recovery has no '$t' command."; return 1; }
   done
 }
@@ -61,6 +62,17 @@ attic_path() {
 }
 
 hash_of() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+
+# Is the installed file still the one that was listed? LineageOS changes two lines
+# of the update script when it carries it over, so that change alone is accepted.
+unchanged() {
+  local file
+  file=$(real_path "$1")
+  [ "$(hash_of "$file")" = "$2" ] && return 0
+  [ "$1" = "$UPDATE_SCRIPT" ] || return 1
+  [ "$(sed -e '1s|^#!/system/bin/sh$|#!/sbin/sh|' \
+    -e 's|^\. /postinstall/tmp/backuptool\.functions$|. /tmp/backuptool.functions|' "$file" | sha256sum | cut -d' ' -f1)" = "$2" ]
+}
 
 # The installed system must be the one this package was made for.
 check_target() {
@@ -230,7 +242,7 @@ remove_retired() {
     safe_path "$path" || continue
     listed "$path" && continue
     [ -e "$(real_path "$path")" ] || continue
-    if [ "$(hash_of "$(real_path "$path")")" != "$sum" ]; then
+    if ! unchanged "$path" "$sum"; then
       say "Kept, because it was changed: $path"
       continue
     fi
@@ -273,7 +285,7 @@ remove_all() {
   while read -r sum size path; do
     safe_path "$path" || { say "Skipped an unsafe line in the receipt."; continue; }
     [ -e "$(real_path "$path")" ] || continue
-    if [ "$(hash_of "$(real_path "$path")")" != "$sum" ]; then
+    if ! unchanged "$path" "$sum"; then
       say "Kept, because it was changed: $path"
       continue
     fi
