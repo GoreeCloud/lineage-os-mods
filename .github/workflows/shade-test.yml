@@ -1,0 +1,21 @@
+name: Shade test
+on:
+  push:
+    branches: [test/shade-overlay]
+permissions:
+  contents: read
+jobs:
+  shade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash ci/shade.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: shade
+          path: out
+          retention-days: 7
