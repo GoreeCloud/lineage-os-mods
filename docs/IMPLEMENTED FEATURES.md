@@ -7,5 +7,5 @@
 | Removing LineageOS's own AudioFX and FM Radio, also after updates | Unit tests and installer checks, and done from recovery and through a LineageOS update on December 26, 2026 | One update, with the same LineageOS build |
 | Update script for LineageOS updates | Same tests, and a real update from the November 6 to the December 25 build on December 26, 2026. The December 25 build was then installed once more | Two updates, with the LineageOS Updater. A LineageOS ZIP sent from recovery is not tested |
 | Phone check before installing | Unit tests with a simulated phone, and a run against the real phone | Reads only |
-| APK checks: checksum, package, version, signer, debug | Unit tests, and a build with the three real APKs | Needs Android build-tools |
+| APK checks: checksum, package, version, signer, debug | Unit tests, and builds with the real APKs | Needs Android build-tools |
 | Resource pack, boot animation file, compatibility list | Unit tests, daily check | The boot animation is a technical sample, not an approved design, and is not installed |

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.2.0-dev.2",
+  "version": "0.3.0-dev.1",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -30,6 +30,14 @@
       "version_code": 2,
       "sha256": "32c3e720a3af2eb00ff93dfe48de68cada6c8d2f87af45763e2eaf40ff4cbd14",
       "signer_sha256": "3ec9d77a05b19aa30c5853b643f6fb04cecd14ccdcf175ed76615d46387b4a04"
+    },
+    {
+      "name": "GoreeCloudDialer",
+      "package": "com.goreecloud.dialer",
+      "version_name": "0.4.0-dev",
+      "version_code": 20,
+      "sha256": "4072a01c0824052ed38c3d514b70240683bd3ff4ce2147450350cc0a846780a2",
+      "signer_sha256": "dd36777ea535e30b58f55188631feb46fd785378a5a85d1170a2ccdfd96e6929"
     }
   ],
   "stock_removed": [
