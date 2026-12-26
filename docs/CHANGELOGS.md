@@ -3,6 +3,7 @@
 ## 0.2.0-dev.2 — December 26, 2026
 
 - Fixed: Android did not notice a newer version of an app that was already in the system. It reads a system app again only when the app's folder is newer than its own note, and recovery's clock is in 1970. The package now sets a date of its own.
+- Tested on a DE2117 phone: installed from recovery, then the December 25 LineageOS build installed once more with the LineageOS Updater. The three apps were kept, and AudioFX and FM Radio stayed away.
 
 Not released.
 
