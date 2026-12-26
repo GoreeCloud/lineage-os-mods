@@ -6,7 +6,7 @@ Current development target: LineageOS 24.0 / Android 17 ARM64, ROM build 2026-12
 
 ## Recovery add-on
 
-One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer and Identity into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development. It was installed from recovery on one phone and came through a LineageOS update there.
+One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer, Identity and Dialer into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development. It was installed from recovery on one phone and came through a LineageOS update there.
 
 ## Documents
 
