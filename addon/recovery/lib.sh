@@ -20,7 +20,7 @@ say() { echo "$1"; }
 # Every tool used below, so a missing one is found before anything is written.
 need_tools() {
   local t
-  for t in cat chmod cp cut df dirname grep mkdir mv rm rmdir sed sha256sum stat sync tail tr; do
+  for t in cat chmod cp cut df dirname grep mkdir mv rm rmdir sed sha256sum stat sync tail touch tr; do
     command -v "$t" >/dev/null 2>&1 || { say "Recovery has no '$t' command."; return 1; }
   done
 }
@@ -251,6 +251,29 @@ remove_retired() {
   done < "$WORK/receipt.before"
 }
 
+# Android keeps what it once read about a system app until the app's folder is newer
+# than that note. Recovery's clock is often in 1970, so it would never look again.
+# The package therefore brings its own date, far ahead and different for each content.
+set_dates() {
+  local stamp sum size path
+  stamp=$(prop "$STAGE/addon.conf" stamp)
+  countable_date "$stamp" || { say "The package has no valid date."; return 1; }
+  while read -r sum size path; do
+    case "$path" in
+      product/app/*/*.apk) touch -d "@$stamp" "$(real_path "$path")" "$(real_path "$(dirname "$path")")" || return 1 ;;
+    esac
+  done < "$STAGE/payload.list"
+}
+
+# Ten digits, all of them in 2035, as tools/addon.py makes them.
+countable_date() {
+  case "$1" in
+    *[!0-9]*) return 1 ;;
+    205[1-9]??????|206[0-7]??????) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 start_journal() {
   mkdir -p "$WORK/old" || return 1
   : > "$WORK/journal"
@@ -267,6 +290,7 @@ install_all() {
   done < "$STAGE/payload.list"
   remember "$RECEIPT" || return 1
   put_file "$STAGE/payload.list" "$(real_path "$RECEIPT")" "$(hash_of "$STAGE/payload.list")" || return 1
+  set_dates || { say "Could not set the dates."; return 1; }
   sync
   while read -r sum size path; do
     [ "$(hash_of "$(real_path "$path")")" = "$sum" ] || { say "Read back failed: $path"; return 1; }

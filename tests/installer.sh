@@ -26,7 +26,7 @@ fresh() {
   mkdir -p "$STAGE/payload" "$WORK" "$SYS_DIR/addon.d" "$PROD_DIR/etc" "$PROD_DIR/app/GoreeCloudLauncher" "$EXT_DIR"
   echo "ro.build.version.sdk=37" > "$SYS_DIR/build.prop"
   echo "ro.lineage.version=24.0-20261106-NIGHTLY-dre" > "$PROD_DIR/etc/build.prop"
-  printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\n' > "$STAGE/addon.conf"
+  printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\nstamp=2055000000\n' > "$STAGE/addon.conf"
   printf old-launcher > "$PROD_DIR/app/GoreeCloudLauncher/GoreeCloudLauncher.apk"
   add product/app/GoreeCloudLauncher/GoreeCloudLauncher.apk new-launcher
   add product/app/GoreeCloudIdentity/GoreeCloudIdentity.apk identity
@@ -50,6 +50,7 @@ ok "an app file can be read by all" 644 "$(stat -c %a "$T/phone/$I")"
 ok "a new app folder can be read by all" 755 "$(stat -c %a "$(dirname "$T/phone/$I")")"
 ok "the update script can run" 755 "$(stat -c %a "$SYS_DIR/addon.d/60-goreecloud.sh")"
 ok "the receipt matches the package" "$(hash_of "$STAGE/payload.list")" "$(hash_of "$T/phone/$RECEIPT")"
+ok "Android will look at the new app again" "2055000000 2055000000" "$(stat -c %Y "$T/phone/$L") $(stat -c %Y "$(dirname "$T/phone/$L")")"
 ok "no half-written file is left" "" "$(find "$T/phone" -name '*.gc-new')"
 
 rm -rf "$WORK"
@@ -123,6 +124,15 @@ for bad in system_ext/app system_ext/app/Stock/oat product/app product/app/ prod
 done
 fresh; echo product/app/GoreeCloudLauncher > "$STAGE/drop.list"
 ok "removing what is installed is refused" no "$(yes_no check_payload)"
+
+fresh; BEFORE=$(tree); printf 'mode=install\nversion=1\ndevice=dre\nsdk=37\nlineage_major=24\n' > "$STAGE/addon.conf"
+ok "a package without a date is refused" no "$(yes_no install_all)"
+ok "and undone" yes "$(yes_no roll_back)"
+ok "with all as before" "$BEFORE" "$(tree)"
+for bad in "" 0 1766700000 9999999999 20512224000 205122240 2051222x00 '2055000000;id'; do
+  ok "date refused: '$bad'" no "$(yes_no countable_date "$bad")"
+done
+for good in 2051222400 2067999615; do ok "date accepted: $good" yes "$(yes_no countable_date "$good")"; done
 
 fresh; echo "ro.build.version.sdk=36" > "$SYS_DIR/build.prop"
 ok "another Android version is refused" no "$(yes_no check_target)"

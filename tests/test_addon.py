@@ -167,6 +167,14 @@ class Package(unittest.TestCase):
         none = addon.package_bytes({**self.config, "stock_removed": []}, "install", self.apks)
         self.assertEqual(addon.check_package(none)[0]["drop"], [])
 
+    def test_each_content_has_its_own_date(self):
+        def date(apks):
+            return int(addon.check_package(addon.package_bytes(fake_config(apks), "install", apks))[0]["stamp"])
+        one, two = date(self.apks), date({**self.apks, "com.goreecloud.identity": b"newer"})
+        self.assertNotEqual(one, two)
+        for value in (one, two, addon.stamp(b"")):
+            self.assertTrue(2051222400 <= value < 2 ** 31)
+
     def test_remove_package_has_no_payload(self):
         settings, listed = addon.check_package(addon.package_bytes(self.config, "remove"))
         self.assertEqual((settings["mode"], listed), ("remove", []))

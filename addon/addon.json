@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.2.0-dev.1",
+  "version": "0.2.0-dev.2",
   "target": {
     "device": "dre",
     "sdk": 37,

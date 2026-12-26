@@ -193,15 +193,20 @@ def update_script(files, keep, stock=()):
     return text.replace("@FILES@", "\n".join(files)).replace("@KEPT@", "\n".join(keep)).replace("@STOCK@", "\n".join(stock)).encode()
 
 
-def conf(config, mode):
+def stamp(listing):
+    """A date from 2035 on for the installed app folders, different for each content."""
+    return 2051222400 + int(sha256(listing)[:6], 16)
+
+
+def conf(config, mode, listing=b""):
     target = config["target"]
     return (f"mode={mode}\nversion={config['version']}\ndevice={target['device']}\n"
-            f"sdk={target['sdk']}\nlineage_major={target['lineage_major']}\n").encode()
+            f"sdk={target['sdk']}\nlineage_major={target['lineage_major']}\nstamp={stamp(listing)}\n").encode()
 
 
 def package_bytes(config, mode, apks=None, keep=(), drop=()):
     """apks maps a package name to its already checked bytes."""
-    entries = [("addon.conf", conf(config, mode)), ("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
+    entries = [("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
     if mode == "install":
         payload = {app_path(a): apks[a["package"]] for a in config["apps"]}
         payload[SCRIPT_PATH] = update_script(sorted(payload) + [RECEIPT_PATH], keep, stock_paths(config))
@@ -213,7 +218,10 @@ def package_bytes(config, mode, apks=None, keep=(), drop=()):
         if drop:
             entries.append(("drop.list", "".join(f"{d}\n" for d in drop).encode()))
         entries += [("payload/" + p, payload[p]) for p in order]
-    elif mode != "remove":
+        entries.append(("addon.conf", conf(config, mode, listing.encode())))
+    elif mode == "remove":
+        entries.append(("addon.conf", conf(config, mode)))
+    else:
         raise ValueError("mode must be install or remove")
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:

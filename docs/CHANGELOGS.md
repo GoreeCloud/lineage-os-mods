@@ -1,9 +1,16 @@
 # Changes
 
+## 0.2.0-dev.2 — December 26, 2026
+
+- Fixed: Android did not notice a newer version of an app that was already in the system. It reads a system app again only when the app's folder is newer than its own note, and recovery's clock is in 1970. The package now sets a date of its own.
+
+Not released.
+
 ## 0.2.0-dev.1 — December 26, 2026
 
 - New: LineageOS's own AudioFX and FM Radio are removed from the system. The update script removes them again from every new LineageOS build.
 - Changed: Identity 0.2.0-dev replaces 0.1.0-dev.
+- Tested: installed from recovery on a DE2117 phone. Both apps were gone after the restart.
 
 Not released.
 
