@@ -71,6 +71,23 @@ fresh; install_all >/dev/null; rm -rf "$WORK"; printf mine > "$T/phone/$I"
 ok "removing works with a changed file" yes "$(yes_no remove_all)"
 ok "a changed file is kept" mine "$(text_of "$T/phone/$I")"
 
+# LineageOS changes two lines of the update script when it carries it over.
+U=system/addon.d/60-goreecloud.sh
+carried() {
+  fresh; grep -v " $U\$" "$STAGE/payload.list" > "$T/list"; cp "$T/list" "$STAGE/payload.list"
+  add "$U" "$(cat "$SRC/60-goreecloud.sh")"
+  install_all >/dev/null; rm -rf "$WORK"
+  sed -i '0,/#!\/sbin\/sh/{s|#!/sbin/sh|#!/system/bin/sh|}' "$SYS_DIR/addon.d/60-goreecloud.sh"
+  sed -i 's|. /tmp/backuptool.functions|. /postinstall/tmp/backuptool.functions|g' "$SYS_DIR/addon.d/60-goreecloud.sh"
+}
+carried
+ok "the carried-over script really differs" no "$(yes_no test "$(hash_of "$SYS_DIR/addon.d/60-goreecloud.sh")" = "$(hash_of "$STAGE/payload/$U")")"
+ok "removing works after an update" yes "$(yes_no remove_all)"
+ok "the carried-over script is gone too" no "$(yes_no test -e "$SYS_DIR/addon.d/60-goreecloud.sh")"
+carried; echo "# mine" >> "$SYS_DIR/addon.d/60-goreecloud.sh"
+ok "removing works with a script someone changed" yes "$(yes_no remove_all)"
+ok "a script someone changed is kept" yes "$(yes_no test -e "$SYS_DIR/addon.d/60-goreecloud.sh")"
+
 # Fail in the middle: the update script's folder is a file, so it cannot be written.
 fresh; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; BEFORE=$(tree)
 ok "a failed write is noticed" no "$(yes_no install_all)"

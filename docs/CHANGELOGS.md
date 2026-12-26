@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.0-dev.3 — December 26, 2026
+
+- Fixed: LineageOS changes two lines of the update script when it carries it over, so the remove package would have left that file behind after an update. It now recognizes exactly this change.
+- Tested: 0.1.0-dev.2 went through a LineageOS update from the November 6 to the December 25 build with the LineageOS Updater. All three apps, the list and the update script were in the new system, and none of the removed apps came back.
+
+Not released. The fix itself is tested in the phone's shell, not yet from recovery.
+
 ## 0.1.0-dev.2 — December 26, 2026
 
 - New: the add-on can remove other apps that were added to the system, and brings them back if the installation fails.
