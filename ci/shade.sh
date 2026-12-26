@@ -3,24 +3,25 @@
 set -u
 mkdir -p out; exec > >(tee out/log.txt) 2>&1
 sudo setfacl -m "u:$(id -u):rw" /dev/kvm
+export ANDROID_AVD_HOME="$PWD/avd"; mkdir -p "$ANDROID_AVD_HOME"
 S="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-37.0;default;x86_64"
 yes | "$S/sdkmanager" --licenses >/dev/null 2>&1
 "$S/sdkmanager" "$I" emulator platform-tools >/dev/null || exit 1
 echo no | "$S/avdmanager" create avd -n t -k "$I" -d pixel_6 || exit 1
 A="$ANDROID_HOME/platform-tools/adb"
 "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > out/emulator.txt 2>&1 &
-"$A" wait-for-device
+timeout 180 "$A" wait-for-device || { echo "no emulator"; cat out/emulator.txt; exit 1; }
 for _ in $(seq 1 150); do [ "$("$A" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
-"$A" root; sleep 4; "$A" wait-for-device; sleep 40
-sh() { "$A" shell "$@" </dev/null; }
+timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; sleep 40
+sh() { timeout 60 "$A" shell "$@" </dev/null; }
 sh getprop ro.build.fingerprint; sh id
 sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
 sh 'cmd notification post -S bigtext -t "Server check" a "Everything is running. The last check was one minute ago."; cmd notification post -t "Backup finished" b "All folders are saved."; cmd notification post -t "Photos added" c "Twelve new photos are in Gallery."' >/dev/null
 P=com.android.systemui N=0
 restart() { sh pkill -f com.android.systemui; sleep 14; sh 'input keyevent WAKEUP; wm dismiss-keyguard; input keyevent HOME'; sleep 2; }
 shot() {
-  sh cmd statusbar expand-notifications; sleep 3; "$A" exec-out screencap -p > "out/$1-shade.png"
-  sh cmd statusbar expand-settings; sleep 3; "$A" exec-out screencap -p > "out/$1-tiles.png"; sh cmd statusbar collapse; sleep 2
+  sh cmd statusbar expand-notifications; sleep 3; timeout 60 "$A" exec-out screencap -p > "out/$1-shade.png"
+  sh cmd statusbar expand-settings; sleep 3; timeout 60 "$A" exec-out screencap -p > "out/$1-tiles.png"; sh cmd statusbar collapse; sleep 2
 }
 set_() { # type/name type-id value
   N=$((N+1)); sh "cmd overlay fabricate --target $P --name t$N $P:$1 $2 $3 && cmd overlay enable --user 0 com.android.shell:t$N"; echo "$1 $2 $3 -> $(sh cmd overlay lookup --user 0 $P $P:$1 | tr -d '\r')"
@@ -47,4 +48,4 @@ theme "$M"; shot 04-mono; night yes; shot 05-mono-dark; night no
 theme "$D"; shot 06-dusk; night yes; shot 07-dusk-dark; night no
 theme "$V"; shot 08-vibrant; night yes; shot 09-vibrant-dark; night no
 sh 'settings get secure theme_customization_overlay_packages; settings get secure sysui_qs_tiles; for c in accent1_100 accent1_200 accent1_600 accent2_100 accent2_600 accent3_600 neutral1_10 neutral1_50 neutral1_100 neutral1_900 neutral2_100 neutral2_700; do echo "$c $(cmd overlay lookup android android:color/system_$c)"; done'
-"$A" emu kill; ls out | wc -l; echo end
+timeout 20 "$A" emu kill; ls out | wc -l; echo end
