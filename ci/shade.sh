@@ -20,37 +20,25 @@ timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; timeou
 sh() { timeout 60 "$A" shell "$@" </dev/null; }
 cap() { sleep "${2:-2}"; timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
 K=com.goreecloud.switchproof
-echo "== the launcher of Android goes, the own parts come"
-sh pm path com.android.launcher3; L=$(sh pm path com.android.launcher3 | tr -d '\r' | sed 's/package://' | xargs -r dirname); echo "$L"; case "$L" in /system_ext/priv-app/*|/product/priv-app/*|/system/priv-app/*) sh "rm -rf $L";; esac
+echo "== only the camera name changes, everything else is Android's own"
 sh "mkdir -p /product/priv-app/Switch /product/etc/permissions /product/overlay"
-timeout 60 "$A" push out/build/own.apk /product/priv-app/Switch/Switch.apk; timeout 60 "$A" push out/build/own.xml /product/etc/permissions/switchproof.xml; timeout 60 "$A" push out/build/overlay.apk /product/overlay/SwitchProofOverlay.apk; timeout 60 "$A" push out/build/overlay2.apk /product/overlay/SwitchProofOverlay2.apk
-sh "chmod 755 /product/priv-app/Switch; chmod 644 /product/priv-app/Switch/Switch.apk /product/etc/permissions/switchproof.xml /product/overlay/SwitchProofOverlay.apk /product/overlay/SwitchProofOverlay2.apk"
-timeout 30 "$A" reboot; sleep 25; timeout 240 "$A" wait-for-device || exit 1
+timeout 60 "$A" push out/build/own.apk /product/priv-app/Switch/Switch.apk; timeout 60 "$A" push out/build/own.xml /product/etc/permissions/switchproof.xml; timeout 60 "$A" push out/build/overlay2.apk /product/overlay/SwitchProofOverlay2.apk
+sh "chmod 755 /product/priv-app/Switch; chmod 644 /product/priv-app/Switch/Switch.apk /product/etc/permissions/switchproof.xml /product/overlay/SwitchProofOverlay2.apk"
+sh reboot; sleep 25; timeout 240 "$A" wait-for-device || exit 1
 for _ in $(seq 1 60); do [ "$(timeout 20 "$A" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
-timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; sleep 45
-sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put global hide_error_dialogs 1'
-echo "launcher of Android: $(sh pm path com.android.launcher3)"
-sh dumpsys activity recents | grep -E 'mRecentsComponent' ; sh cmd overlay list android | grep switch; sh cmd overlay lookup android android:integer/config_doublePressOnPowerBehavior
-sh "settings put secure enabled_accessibility_services $K/$K.G; settings put secure accessibility_enabled 1"; sleep 6
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; sleep 4; sh settings get secure navigation_mode
-sh input keyevent HOME; cap 01-home
-sh am start -a android.settings.SETTINGS >/dev/null; sleep 6; sh am start -n com.android.deskclock/.DeskClock >/dev/null; sleep 1; sh am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact -d content://com.android.contacts/contacts >/dev/null; sleep 6; cap 02-app
-sh am start -a android.settings.SETTINGS >/dev/null; sleep 5; sh am start -n $K/.R >/dev/null; cap 04-switcher 4
+timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 50
+sh 'svc power stayon false; settings put system screen_off_timeout 600000; input keyevent WAKEUP; wm dismiss-keyguard; settings put global hide_error_dialogs 1'
+sh cmd overlay lookup com.android.systemui com.android.systemui:string/config_cameraGesturePackage
 top() { sh dumpsys activity activities | grep -m1 topResumed | sed 's/.*u0 //'; }
-for k in integer/config_doubleTapPowerGestureMode integer/config_defaultDoubleTapPowerGestureAction integer/config_doublePressOnPowerBehavior integer/config_longPressOnPowerBehavior bool/config_cameraDoubleTapPowerGestureEnabled string/config_doublePressOnPowerTargetActivity; do echo "$k $(sh cmd overlay lookup android android:$k 2>&1 | head -1)"; done
-sh cmd overlay list com.android.systemui | grep switch; sh cmd overlay lookup com.android.systemui com.android.systemui:string/config_cameraGesturePackage
-try() { sh input keyevent HOME; sleep 2; timeout 60 "$A" logcat -c; echo "-- $1"; sh "$2"; sleep 4; echo "result: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; timeout 60 "$A" logcat -d | grep -vE 'adbd|WCT|Transition|setClientSurface|AppCompat' | grep -iE 'START u0|power|wallet|PhoneWindow|GCPROOF|GestureLauncher|denied|SecurityEx|multipress' | tail -14 | cut -c1-230; sh input keyevent WAKEUP; sh wm dismiss-keyguard; }
-E1=$(sh getevent -pl | grep -B12 KEY_POWER | grep -oE '/dev/input/event[0-9]+' | tail -1); echo "power key at $E1"
-PRESS="for i in 1 2; do sendevent $E1 1 116 1; sendevent $E1 0 0 0; sleep 0.05; sendevent $E1 1 116 0; sendevent $E1 0 0 0; sleep 0.09; done"
-sh "cmd role add-role-holder android.app.role.WALLET $K"; echo "wallet: $(sh cmd role get-role-holders android.app.role.WALLET)"; sh "settings put secure double_tap_power_button_gesture_enabled 1; settings put secure double_tap_power_button_gesture 1"; sleep 3
-sh reboot; sleep 25; timeout 240 "$A" wait-for-device; for _ in $(seq 1 60); do [ "$(timeout 20 "$A" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 45; sh 'input keyevent WAKEUP; wm dismiss-keyguard; svc power stayon true'; echo "after a restart, wallet: $(sh cmd role get-role-holders android.app.role.WALLET)"
-sh am start -a android.settings.SETTINGS >/dev/null; sleep 4; sh input keyevent APP_SWITCH; sleep 3; echo "switcher key without the helper: $(top)"; sh input keyevent HOME; sleep 2; echo "home: $(top)"; sh am start -a android.settings.SETTINGS >/dev/null; sleep 3; sh input swipe 2 1200 600 1200 200; sleep 3; echo "back: $(top)"
-try "wallet way" "$PRESS"; cap 09-power 0
-sh "settings put secure double_tap_power_button_gesture 0"; sleep 2; try "camera way" "$PRESS"; cap 08-power 0; sh "settings put secure double_tap_power_button_gesture 1"
-sh "am start -n $K/.V" ; sleep 3; echo "direct: $(top)"
-sh "locksettings set-pin 1234; svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 5
-echo "-- dark and locked, wallet way"; timeout 60 "$A" logcat -c; sh "for i in 1 2; do sendevent $E1 1 116 1; sendevent $E1 0 0 0; sleep 0.05; sendevent $E1 1 116 0; sendevent $E1 0 0 0; sleep 0.09; done"; sleep 4; echo "result: $(sh dumpsys activity activities | grep -E 'topResumed|mFocusedApp|ResumedActivity' | head -3) $(sh dumpsys power | grep -m1 mWakefulness=)"; cap 10-power-locked 0
-timeout 60 "$A" logcat -d -s GCPROOF | tail -4; sh "settings put secure double_tap_power_button_gesture 0"; sh input keyevent SLEEP; sleep 5; echo "-- dark and locked, camera way"; timeout 60 "$A" logcat -c; sh "$PRESS"; sleep 5; timeout 60 "$A" logcat -d -s GCPROOF | tail -4; cap 11-locked-camera-way 0
-echo "== log"; timeout 60 "$A" logcat -d -s GCPROOF | tail -90 | cut -c1-230
-timeout 60 "$A" logcat -d -b crash | grep -E 'Process:|Exception' | sort | uniq -c | head; timeout 60 "$A" logcat -d -b events | grep -c am_anr
+log() { timeout 60 "$A" logcat -d | grep -E 'START u0|GestureLauncher|Camera(Gesture|Launch|Intents)|CentralSurfaces|GCPROOF|StatusBarManager|KeyguardService|ActivityTaskManager: .*(denied|Background)|Unable to start' | tail -16 | cut -c1-260; }
+go() { sh input keyevent HOME; sleep 3; timeout 60 "$A" logcat -c; echo "-- $1: $2"; sh "$2"; sleep 9; echo "result: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; log; sh "input keyevent WAKEUP"; sleep 1; sh wm dismiss-keyguard; sleep 2; }
+for n in 1 2 3; do go "try $n" "input keyevent POWER POWER"; done
+go "slower" "input keyevent POWER; input keyevent POWER"
+cap 08-power 0
+sh "locksettings set-pin 1234"; sleep 2
+for n in 1 2; do sh input keyevent SLEEP; sleep 6; timeout 60 "$A" logcat -c; echo "-- dark and locked $n"; sh "input keyevent POWER POWER"; sleep 9; echo "result: $(sh dumpsys activity activities | grep -m2 -E 'ResumedActivity' | tr -s ' ' | tr '\n' ' ') $(sh dumpsys power | grep -m1 mWakefulness=)"; log; cap "10-locked$n" 0; done
+echo "== power and volume up together"; sh input keyevent WAKEUP; sh "wm dismiss-keyguard; input text 1234; input keyevent ENTER"; sleep 4; sh input keyevent HOME; sleep 2
+sh dumpsys window policy | grep -E 'LongPressOnPower|PowerVolUp|KeyChord'
+sh "input keycombination -t 700 POWER VOLUME_UP" ; cap 11-chord 3; sh "dumpsys window windows" | grep -oE 'Window \{[^}]*(GlobalActions|ActionsDialog)[^}]*\}' | head -2
+timeout 60 "$A" logcat -d -b crash | grep -E 'Process:' | sort | uniq -c | head -5
 rm -rf out/build; timeout 20 "$A" emu kill; echo end
