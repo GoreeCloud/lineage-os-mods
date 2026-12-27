@@ -20,38 +20,25 @@ timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; timeou
 sh() { timeout 60 "$A" shell "$@" </dev/null; }
 sh getprop ro.build.fingerprint; sh id
 sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
-sh 'cmd notification post -S bigtext -t "Server check" a "Everything is running. The last check was one minute ago."; cmd notification post -t "Backup finished" b "All folders are saved."; cmd notification post -t "Photos added" c "Twelve new photos are in Gallery."' >/dev/null
-P=com.android.systemui N=0
-restart() { sh pkill -f com.android.systemui; sleep 14; sh 'input keyevent WAKEUP; wm dismiss-keyguard; input keyevent HOME'; sleep 2; }
-shot() {
-  sh cmd statusbar expand-notifications; sleep 3; timeout 60 "$A" exec-out screencap -p > "out/$1-shade.png"
-  sh cmd statusbar expand-settings; sleep 3; timeout 60 "$A" exec-out screencap -p > "out/$1-tiles.png"; sh cmd statusbar collapse; sleep 2
-}
-set_() { # type/name type-id value
-  N=$((N+1)); sh "cmd overlay fabricate --target $P --name t$N $P:$1 $2 $3 && cmd overlay enable --user 0 com.android.shell:t$N"; echo "$1 $2 $3 -> $(sh cmd overlay lookup --user 0 $P $P:$1 | tr -d '\r')"
-}
-dp() { printf '0x%x' $(( ($1 << 8) | 1 )); }
-reset() { for i in $(seq 1 $N); do sh "cmd overlay disable --user 0 com.android.shell:t$i" >/dev/null 2>&1; done; }
-theme() { sh "settings put secure theme_customization_overlay_packages '$1'"; sleep 8; }
-night() { sh cmd uimode night "$1"; sleep 5; }
-
-sh mkdir -p /product/priv-app/ShadeProof /product/etc/permissions
-timeout 60 "$A" push out/build/own.apk /product/priv-app/ShadeProof/ShadeProof.apk; timeout 60 "$A" push out/build/own.xml /product/etc/permissions/shadeproof.xml
-sh 'chmod 755 /product/priv-app/ShadeProof; chmod 644 /product/priv-app/ShadeProof/ShadeProof.apk /product/etc/permissions/shadeproof.xml'
-timeout 30 "$A" reboot; sleep 25; timeout 240 "$A" wait-for-device
-for _ in $(seq 1 60); do [ "$(sh getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 40; sh id | cut -c1-20
-sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
-K=com.goreecloud.shadeproof
-state() { sh dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.goree|disabled' | head -6; }
-cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
-sh 'cmd notification post -S bigtext -t "Server check" a "Everything is running."; cmd notification post -t "Backup finished" b "All folders are saved."; cmd notification post -t "Photos added" c "Twelve new photos."' >/dev/null
-sh "dumpsys package $K | grep -E 'codePath|flags=|STATUS_BAR: granted'"
-sh input swipe 540 5 540 1500 400; sleep 3; cap 50-before-swipe; sh cmd statusbar collapse; sleep 2
+anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b all 2>/dev/null | grep -cE 'ANR in ')"; timeout 60 "$A" logcat -d -b all 2>/dev/null | grep -E 'ANR in |Reason: ' | cut -c1-200 | tail -4; }
+sh 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
+post() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running.'"; sh "cmd notification post -t 'Backup finished' b 'All folders are saved.'"; sh "cmd notification post -t 'Photos added' c 'Twelve new photos.'"; }
+sleep 90; post | head -3; uptime
+echo "== without our app"; anr
+for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done; anr
+sh input swipe 540 5 540 1500 400; sleep 3; cap 60-android; sh cmd statusbar collapse; sleep 2
+echo "== with our app"
 sh "pm grant $K android.permission.BLUETOOTH_CONNECT; appops set $K WRITE_SETTINGS allow; cmd notification allow_listener $K/$K.L; settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"
-sleep 5; state
-sh input swipe 540 5 540 1500 400; sleep 3; cap 51-after-swipe
-sh cmd statusbar expand-notifications; sleep 3; cap 52-android-asked
-sleep 45; timeout 60 "$A" logcat -d -s GCPROOF:I AndroidRuntime:E | cut -c1-260
-sh input keyevent SLEEP; sleep 2; sh input keyevent WAKEUP; sleep 3; cap 53-after-lock
+sleep 12; state
+for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done
+sh input swipe 540 5 540 1500 400; sleep 3; cap 61-ours; sh input swipe 540 1800 540 200 300; sleep 2; cap 62-closed
+sh cmd statusbar expand-notifications; sleep 3; cap 63-android-asked; anr
+echo "== after a crash of our app"
+sh "am crash $K"; sleep 4; state; sh "settings put secure enabled_accessibility_services ''"; sh am force-stop $K; sleep 4; state
+sh input swipe 540 5 540 1500 400; sleep 3; cap 64-after-crash; sh cmd statusbar collapse
+echo "== back again, then the switches"
+sh "settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"; sleep 100
+sh input keyevent SLEEP; sleep 2; sh input keyevent WAKEUP; sleep 3; sh input swipe 540 5 540 1500 400; sleep 3; cap 65-lock-screen
+timeout 60 "$A" logcat -d -s GCPROOF:I | cut -c1-220; anr
 rm -rf out/build
 timeout 20 "$A" emu kill; ls out | wc -l; echo end

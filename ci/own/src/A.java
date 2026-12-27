@@ -3,7 +3,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.app.*; import android.content.*; import android.graphics.*; import android.os.*; import android.provider.Settings;
 import android.service.notification.StatusBarNotification; import android.view.*; import android.view.accessibility.AccessibilityEvent; import android.widget.*;
 public class A extends AccessibilityService {
-  WindowManager wm; View panel; Handler h = new Handler(Looper.getMainLooper());
+  WindowManager wm; View panel; float y0; Handler h = new Handler(Looper.getMainLooper());
   interface T { Object run() throws Throwable; }
   void t(String n, T x) { try { android.util.Log.i("GCPROOF", n + ": " + x.run()); } catch (Throwable e) { Throwable c = e.getCause() != null ? e.getCause() : e; android.util.Log.i("GCPROOF", n + ": FAILED " + c.getClass().getSimpleName() + " " + String.valueOf(c.getMessage()).split("\n")[0]); } }
   static Object call(Object o, String m, Class<?>[] p, Object... a) throws Throwable { return o.getClass().getMethod(m, p).invoke(o, a); }
@@ -15,14 +15,14 @@ public class A extends AccessibilityService {
     View strip = new View(this); float[] y = {0};
     strip.setOnTouchListener((v, e) -> { if (e.getAction() == MotionEvent.ACTION_DOWN) y[0] = e.getRawY(); if (e.getAction() == MotionEvent.ACTION_MOVE && e.getRawY() - y[0] > 80) show(); return true; });
     t("own strip over the status bar", () -> { wm.addView(strip, lp(100, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)); return "added"; });
-    h.postDelayed(this::tests, 6000);
+    h.postDelayed(() -> new Thread(this::tests).start(), 60000);
   }
   void show() {
     if (panel != null) return;
     LinearLayout l = new LinearLayout(this); l.setOrientation(1); l.setPadding(60, 160, 60, 60); l.setBackgroundColor(0xff17133f);
     line(l, "GoreeCloud shade", 60); int n = 0;
     try { for (StatusBarNotification s : L.me.getActiveNotifications()) { Notification x = s.getNotification(); line(l, x.extras.getCharSequence("android.title") + " | " + x.extras.getCharSequence("android.text"), 34); n++; if (x.actions != null) for (Notification.Action a : x.actions) line(l, "   button: " + a.title + (a.getRemoteInputs() != null ? " (reply)" : ""), 30); } } catch (Throwable e) { line(l, String.valueOf(e), 30); }
-    int k = n; t("own shade opened by a swipe", () -> { wm.addView(l, lp(-1, 0)); panel = l; return k + " notifications shown"; });
+    l.setOnTouchListener((v, e) -> { if (e.getAction() == MotionEvent.ACTION_DOWN) y0 = e.getRawY(); if (e.getAction() == MotionEvent.ACTION_UP && y0 - e.getRawY() > 200) { wm.removeView(panel); panel = null; t("closed by a swipe up", () -> "yes"); } return true; }); int k = n; long t0 = SystemClock.uptimeMillis(); t("own shade opened by a swipe", () -> { wm.addView(l, lp(-1, 0)); panel = l; return k + " notifications shown, window ready in " + (SystemClock.uptimeMillis() - t0) + " ms"; });
   }
   void line(LinearLayout l, String s, int size) { TextView v = new TextView(this); v.setText(s); v.setTextColor(-1); v.setTextSize(0, size); v.setPadding(0, 14, 0, 14); l.addView(v); }
   void tests() {
@@ -42,7 +42,7 @@ public class A extends AccessibilityService {
     t("media sessions", () -> getSystemService(android.media.session.MediaSessionManager.class).getActiveSessions(new ComponentName(c, L.class)).size());
     t("volume", () -> { android.media.AudioManager a = getSystemService(android.media.AudioManager.class); a.setStreamVolume(3, 7, 0); return a.getStreamVolume(3); });
     t("flashlight", () -> { android.hardware.camera2.CameraManager q = getSystemService(android.hardware.camera2.CameraManager.class); for (String i : q.getCameraIdList()) if (Boolean.TRUE.equals(q.getCameraCharacteristics(i).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))) { q.setTorchMode(i, true); q.setTorchMode(i, false); return "works"; } return "no light here"; });
-    t("snooze and dismiss", () -> { StatusBarNotification[] s = L.me.getActiveNotifications(); int d = 0; for (StatusBarNotification x : s) if (x.isClearable() && d++ == 0) L.me.cancelNotification(x.getKey()); SystemClock.sleep(800); return s.length + " -> " + L.me.getActiveNotifications().length; });
+    t("snooze and dismiss", () -> { StatusBarNotification[] s = L.me.getActiveNotifications(); int d = 0; StringBuilder w2 = new StringBuilder(); for (StatusBarNotification x : s) w2.append(x.isClearable() ? 'c' : 'f'); android.util.Log.i("GCPROOF", "clearable or fixed: " + w2); for (StatusBarNotification x : s) if (x.isClearable() && d++ == 0) L.me.cancelNotification(x.getKey()); SystemClock.sleep(800); return s.length + " -> " + L.me.getActiveNotifications().length; });
     t("done", () -> "end");
   }
   static class PackageInfoHolder { static void each(Context c, StringBuilder b) throws Throwable { android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 4096); for (int i = 0; i < p.requestedPermissions.length; i++) if ((p.requestedPermissionsFlags[i] & 2) == 0) b.append(p.requestedPermissions[i].replace("android.permission.", "")).append(' '); } }
