@@ -35,25 +35,23 @@ reset() { for i in $(seq 1 $N); do sh "cmd overlay disable --user 0 com.android.
 theme() { sh "settings put secure theme_customization_overlay_packages '$1'"; sleep 8; }
 night() { sh cmd uimode night "$1"; sleep 5; }
 
-for n in extreme dusk navy paper fw fwp; do timeout 60 "$A" push out/build/$n.apk /product/overlay/ShadeTest_$n.apk; done
-timeout 60 "$A" install -r out/build/tiles.apk
+sh mkdir -p /product/priv-app/ShadeProof /product/etc/permissions
+timeout 60 "$A" push out/build/own.apk /product/priv-app/ShadeProof/ShadeProof.apk; timeout 60 "$A" push out/build/own.xml /product/etc/permissions/shadeproof.xml
+sh 'chmod 755 /product/priv-app/ShadeProof; chmod 644 /product/priv-app/ShadeProof/ShadeProof.apk /product/etc/permissions/shadeproof.xml'
 timeout 30 "$A" reboot; sleep 25; timeout 240 "$A" wait-for-device
 for _ in $(seq 1 60); do [ "$(sh getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 40; sh id | cut -c1-20
 sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
-sh 'cmd overlay list --user 0 | grep shadetest'
-sh 'settings put global disable_window_blurs 1'
-X='custom(com.goreecloud.shadetest'
-sh "settings put secure sysui_qs_tiles 'wifi,bt,$X/.Quiet),$X/.Remote),$X/.Sync),$X/.Freeze),$X/.Ask),flashlight,rotation,alarm,airplane,screenrecord'"
-note() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running. The last check was one minute ago.'; cmd notification post -t 'Backup finished' b 'All folders are saved.'; cmd notification post -t 'Photos added' c 'Twelve new photos are in Gallery.'" >/dev/null; }
-use() { for n in extreme dusk navy paper fw fwp; do sh cmd overlay disable --user 0 com.goreecloud.shadetest.$n; done; [ -z "$1" ] || sh cmd overlay enable --user 0 "com.goreecloud.shadetest.$1"; restart; note; sleep 3; }
-D='{"android.theme.customization.color_source":"preset","android.theme.customization.theme_style":"VIBRANT","android.theme.customization.system_palette":"4B3FA8","android.theme.customization.accent_color":"4B3FA8"}'
-M='{"android.theme.customization.color_source":"preset","android.theme.customization.theme_style":"MONOCHROMATIC","android.theme.customization.system_palette":"303030","android.theme.customization.accent_color":"303030"}'
-sh cmd statusbar help | grep -iE 'tile' | head
-fw() { sh cmd overlay enable --user 0 "com.goreecloud.shadetest.$1"; sh cmd overlay set-priority "com.goreecloud.shadetest.$1" highest --user 0; restart; note; sleep 3; }
-for t in cell cast dnd wallet battery controls screenrecord; do sh cmd statusbar remove-tile $t; done
-for t in Quiet Remote Sync Freeze Ask; do sh cmd statusbar add-tile "com.goreecloud.shadetest/com.goreecloud.shadetest.$t"; sleep 1; done
-sleep 4; sh 'settings get secure sysui_qs_tiles'
-theme "$D"; use dusk; fw fw; shot 41-dusk; night yes; shot 42-dusk-dark; night no
-theme "$M"; use paper; fw fwp; shot 43-paper; night yes; shot 44-paper-dark; night no
+K=com.goreecloud.shadeproof
+state() { sh dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.goree|disabled' | head -6; }
+cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
+sh 'cmd notification post -S bigtext -t "Server check" a "Everything is running."; cmd notification post -t "Backup finished" b "All folders are saved."; cmd notification post -t "Photos added" c "Twelve new photos."' >/dev/null
+sh "dumpsys package $K | grep -E 'codePath|flags=|STATUS_BAR: granted'"
+sh input swipe 540 5 540 1500 400; sleep 3; cap 50-before-swipe; sh cmd statusbar collapse; sleep 2
+sh "pm grant $K android.permission.BLUETOOTH_CONNECT; appops set $K WRITE_SETTINGS allow; cmd notification allow_listener $K/$K.L; settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"
+sleep 5; state
+sh input swipe 540 5 540 1500 400; sleep 3; cap 51-after-swipe
+sh cmd statusbar expand-notifications; sleep 3; cap 52-android-asked
+sleep 45; timeout 60 "$A" logcat -d -s GCPROOF:I AndroidRuntime:E | cut -c1-260
+sh input keyevent SLEEP; sleep 2; sh input keyevent WAKEUP; sleep 3; cap 53-after-lock
 rm -rf out/build
 timeout 20 "$A" emu kill; ls out | wc -l; echo end
