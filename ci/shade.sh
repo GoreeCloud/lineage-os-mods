@@ -20,7 +20,15 @@ timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; timeou
 sh() { timeout 60 "$A" shell "$@" </dev/null; }
 sh getprop ro.build.fingerprint; sh id
 sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
+sh mkdir -p /product/priv-app/ShadeProof /product/etc/permissions
+timeout 60 "$A" push out/build/own.apk /product/priv-app/ShadeProof/ShadeProof.apk; timeout 60 "$A" push out/build/own.xml /product/etc/permissions/shadeproof.xml
+sh 'chmod 755 /product/priv-app/ShadeProof; chmod 644 /product/priv-app/ShadeProof/ShadeProof.apk /product/etc/permissions/shadeproof.xml'
+timeout 30 "$A" reboot; sleep 25; timeout 240 "$A" wait-for-device || exit 1
+for _ in $(seq 1 60); do [ "$(timeout 20 "$A" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done
+timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; sleep 20
+sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard'
 K=com.goreecloud.shadeproof
+sh pm path $K | grep -q /product/priv-app/ || { echo "the app is not part of the system"; exit 1; }
 state() { sh dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.goree' | head -4; }
 cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
 anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b events 2>/dev/null | grep -c 'am_anr')"; timeout 60 "$A" logcat -d -b events 2>/dev/null | grep 'am_anr' | cut -c1-170 | tail -4; }
