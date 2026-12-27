@@ -197,7 +197,9 @@ class FakePhone:
             "getprop ro.lineage.version": "24.0-20261106-NIGHTLY-dre", "getprop ro.build.version.sdk": "37",
             "getprop ro.boot.dynamic_partitions": "true", "getprop ro.boot.slot_suffix": "_a",
             "dumpsys battery": "  level: 90", "df -kP /product | tail -n 1": "/dev/x 1 1 700000 1% /product",
-            **{f"pm path --user 0 {a['package']}": "package:/data/app/x/base.apk" for a in config["apps"]}, **changes}
+            **{f"pm path --user 0 {a['package']}": "package:/data/app/x/base.apk" for a in config["apps"]},
+            **{f"dumpsys package permission {name}": "prot=signature|privileged"
+               for a in config["apps"] for name in a.get("permissions", [])}, **changes}
         self.connected = ["device"]
 
     devices = lambda self: self.connected
@@ -287,13 +289,22 @@ class PhoneCheck(unittest.TestCase):
         self.config = addon.load_config()
         self.apps = {a["package"]: a for a in self.config["apps"]}
 
-    def problems(self, keep=(), device=None, listed=(), drop=(), **changes):
+    def problems(self, keep=(), device=None, listed=(), drop=(), extra=(), **changes):
+        asked = {name: [*a.get("permissions", []), *extra] for name, a in self.apps.items()}
+
         def inspect(path, tools):
             return identity(self.apps[path.name.rsplit(".", 2)[0]], **changes)
-        return phone.examine(device or FakePhone(self.config), self.config, list(listed), keep, None, inspect, drop=drop)[0]
+        return phone.examine(device or FakePhone(self.config), self.config, list(listed), keep, None, inspect, drop=drop, asked=asked)[0]
 
     def test_matching_phone(self):
         self.assertEqual(self.problems(), [])
+
+    def test_an_incomplete_permission_list_is_refused(self):
+        name = "android.permission.MADE_UP"
+        device = FakePhone(self.config, **{f"dumpsys package permission {name}": "prot=signature|privileged"})
+        found = self.problems(device=device, extra=[name])
+        self.assertEqual(len(found), sum(bool(a.get("privileged")) for a in self.apps.values()))
+        self.assertIn("would not start", found[0])
 
     def test_unsuitable_phones(self):
         for changes in ({"getprop ro.lineage.version": "23.2-20261106-NIGHTLY-dre"},
