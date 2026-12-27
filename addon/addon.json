@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.4.0-dev.1",
+  "version": "0.5.0-dev.1",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -66,6 +66,16 @@
       "name": "FM Radio",
       "package": "com.caf.fmradio",
       "path": "system_ext/app/FM2"
+    },
+    {
+      "name": "LineageOS Contacts",
+      "package": "com.android.contacts",
+      "path": "product/priv-app/Contacts"
+    },
+    {
+      "name": "LineageOS Browser",
+      "package": "org.lineageos.jelly",
+      "path": "product/app/Jelly"
     }
   ]
 }
