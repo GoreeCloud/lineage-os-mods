@@ -1,40 +1,24 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.goreecloud.shadeproof">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.goreecloud.switchproof">
   <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
+  <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS"/>
+  <uses-permission android:name="android.permission.REMOVE_TASKS"/>
+  <uses-permission android:name="android.permission.MANAGE_ACTIVITY_TASKS"/>
+  <uses-permission android:name="android.permission.READ_FRAME_BUFFER"/>
+  <uses-permission android:name="android.permission.STATUS_BAR_SERVICE"/>
   <uses-permission android:name="android.permission.STATUS_BAR"/>
-  <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
-  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
-  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
-  <uses-permission android:name="android.permission.CONNECTIVITY_INTERNAL"/>
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-  <uses-permission android:name="android.permission.BLUETOOTH_PRIVILEGED"/>
-  <uses-permission android:name="android.permission.MODIFY_PHONE_STATE"/>
-  <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
-  <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
-  <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
-  <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE"/>
-  <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL"/>
-  <uses-permission android:name="android.permission.REBOOT"/>
+  <uses-permission android:name="android.permission.REAL_GET_TASKS"/>
+  <uses-permission android:name="android.permission.MONITOR_INPUT"/>
   <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
-  <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"/>
-  <uses-permission android:name="android.permission.SHOW_KEYGUARD_MESSAGE"/>
-  <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
-  <uses-permission android:name="android.permission.CHANGE_OVERLAY_PACKAGES"/>
-  <uses-permission android:name="android.permission.SET_TIME_ZONE"/>
-  <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES"/>
-  <uses-permission android:name="android.permission.DELETE_PACKAGES"/>
-  <uses-permission android:name="android.permission.MANAGE_USERS"/>
-  <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS"/>
-  <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG"/>
-  <application android:label="Shade proof" android:usesNonSdkApi="true">
-    <service android:name=".A" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+  <uses-permission android:name="android.permission.DEVICE_POWER"/>
+  <queries><intent><action android:name="android.intent.action.MAIN"/></intent></queries>
+  <application android:label="Switch proof" android:usesNonSdkApi="true">
+    <service android:name=".G" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/a"/>
     </service>
-    <service android:name=".L" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-      <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-    </service>
-    <activity android:name=".K" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity=".lock" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
-    <activity android:name=".S" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"><intent-filter android:priority="1000"><action android:name="android.settings.SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+    <activity android:name=".H" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTask" android:stateNotNeeded="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
+    <activity android:name=".R" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity=".r"/>
+    <activity android:name=".V" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity=".v"/>
+    <service android:name=".Q" android:exported="true" android:permission="android.permission.STATUS_BAR_SERVICE"><intent-filter><action android:name="android.intent.action.QUICKSTEP_SERVICE"/></intent-filter></service>
   </application>
 </manifest>

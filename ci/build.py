@@ -10,5 +10,6 @@ run(bt + "/aapt2", "compile", "--dir", "ci/own/res", "-o", out / "r.zip"); run(b
 run("javac", "-nowarn", "-source", "17", "-target", "17", "-cp", jar, "-d", out / "cls", *pathlib.Path("ci/own/src").glob("*.java")); run(bt + "/d8", "--lib", jar, "--min-api", "34", "--output", out, *(out / "cls").rglob("*.class")); run("zip", "-qj", out / "raw.apk", out / "classes.dex")
 run(bt + "/zipalign", "-f", "4", out / "raw.apk", out / "al.apk"); run(bt + "/apksigner", "sign", "--ks", out / "t.p12", "--ks-pass", "pass:testtest", "--out", out / "own.apk", out / "al.apk")
 perms = re.findall(r'android\.permission\.[A-Z_]+(?="/>)', open("ci/own/AndroidManifest.xml").read())
-(out / "own.xml").write_text('<permissions><privapp-permissions package="com.goreecloud.shadeproof">' + "".join(f'<permission name="{p}"/>' for p in perms) + "</privapp-permissions></permissions>")
+(out / "own.xml").write_text('<permissions><privapp-permissions package="com.goreecloud.switchproof">' + "".join(f'<permission name="{p}"/>' for p in perms) + "</privapp-permissions></permissions>")
+run(bt + "/aapt2", "compile", "--dir", "ci/overlay/res", "-o", out / "o.zip"); run(bt + "/aapt2", "link", "-I", jar, "--manifest", "ci/overlay/AndroidManifest.xml", "-o", out / "o1.apk", out / "o.zip"); run(bt + "/zipalign", "-f", "4", out / "o1.apk", out / "o2.apk"); run(bt + "/apksigner", "sign", "--ks", out / "t.p12", "--ks-pass", "pass:testtest", "--out", out / "overlay.apk", out / "o2.apk")
 print("built")

@@ -1,0 +1,20 @@
+package com.goreecloud.switchproof;
+import android.app.*; import android.content.*; import android.graphics.*; import android.hardware.HardwareBuffer; import android.os.*; import android.widget.*; import java.lang.reflect.*; import java.util.*;
+/** The own app switcher. */
+public class R extends Activity {
+  static Object atm() throws Throwable { return Class.forName("android.app.ActivityTaskManager").getMethod("getInstance").invoke(null); }
+  static Object svc() throws Throwable { return Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null); }
+  static Object any(Object o, String n, Object... guess) throws Throwable { Throwable last = null; for (Method m : o.getClass().getMethods()) if (m.getName().equals(n)) { Class<?>[] p = m.getParameterTypes(); Object[] a = new Object[p.length]; int k = 0; for (int i = 0; i < p.length; i++) { if (p[i] == int.class) { a[i] = k < guess.length ? guess[k++] : 0; } else if (p[i] == boolean.class) a[i] = false; else a[i] = null; } try { m.setAccessible(true); return m.invoke(o, a); } catch (InvocationTargetException e) { last = e.getCause(); } } if (last != null) throw last; throw new NoSuchMethodException(n + " in " + o.getClass()); }
+  void t(String n, A x) { try { G.log(n + ": " + x.run()); } catch (Throwable e) { Throwable c = e.getCause() != null ? e.getCause() : e; G.log(n + ": FAILED " + c.getClass().getSimpleName() + " " + String.valueOf(c.getMessage()).split("\n")[0]); } } interface A { Object run() throws Throwable; }
+  protected void onCreate(Bundle b) { super.onCreate(b); }
+  protected void onResume() { super.onResume();
+    LinearLayout l = new LinearLayout(this); l.setOrientation(1); l.setPadding(40, 160, 40, 40); l.setBackgroundColor(0xff17133f); setContentView(l); List<Integer> ids = new ArrayList<>();
+    StringBuilder no = new StringBuilder(); try { android.content.pm.PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 4096); for (int i = 0; i < p.requestedPermissions.length; i++) if ((p.requestedPermissionsFlags[i] & 2) == 0) no.append(p.requestedPermissions[i].replace("android.permission.", "")).append(' '); } catch (Exception e) {} G.log("permissions missing: " + (no.length() == 0 ? "none" : no));
+    t("open apps", () -> { List<?> r = (List<?>) any(atm(), "getRecentTasks", 20, 2, 0); StringBuilder s = new StringBuilder(); for (Object o : r) { ActivityManager.RecentTaskInfo i = (ActivityManager.RecentTaskInfo) o; if (i.baseIntent.getComponent() == null || i.baseIntent.getComponent().getPackageName().equals(getPackageName())) continue; ids.add(i.taskId); s.append(i.taskId).append('=').append(i.baseIntent.getComponent().getPackageName()).append(' '); TextView v = new TextView(this); v.setText(i.baseIntent.getComponent().getPackageName()); v.setTextColor(-1); v.setTextSize(15); l.addView(v);
+      t("picture of " + i.taskId, () -> { Object snap = null; try { snap = any(svc(), "getTaskSnapshot", i.taskId); } catch (NoSuchMethodException e) { for (String c : new String[]{"android.window.TaskSnapshotManager"}) { Class<?> k = Class.forName(c); Object m = k.getMethod("getInstance").invoke(null); snap = any(m, "getTaskSnapshot", i.taskId); } } if (snap == null) return "none"; HardwareBuffer hb = (HardwareBuffer) snap.getClass().getMethod("getHardwareBuffer").invoke(snap); Bitmap bm = Bitmap.wrapHardwareBuffer(hb, null); ImageView v2 = new ImageView(this); v2.setImageBitmap(bm); v2.setAdjustViewBounds(true); l.addView(v2, new LinearLayout.LayoutParams(260, 420)); return bm.getWidth() + "x" + bm.getHeight(); }); } return s; });
+    String todo = getIntent().getStringExtra("do"); getIntent().removeExtra("do");
+    if ("close".equals(todo) && ids.size() > 0) t("close " + ids.get(0), () -> any(svc(), "removeTask", ids.get(0)));
+    if ("open".equals(todo) && ids.size() > 0) l.postDelayed(() -> t("open " + ids.get(ids.size() - 1), () -> any(svc(), "startActivityFromRecents", ids.get(ids.size() - 1))), 1500);
+  }
+  protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
+}
