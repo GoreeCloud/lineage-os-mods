@@ -20,7 +20,10 @@ timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device || exit 1; timeou
 sh() { timeout 60 "$A" shell "$@" </dev/null; }
 sh getprop ro.build.fingerprint; sh id
 sh 'wm size 1080x2400; wm density 450; svc power stayon true; input keyevent WAKEUP; wm dismiss-keyguard; settings put system screen_brightness 120'
-anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b all 2>/dev/null | grep -cE 'ANR in ')"; timeout 60 "$A" logcat -d -b all 2>/dev/null | grep -E 'ANR in |Reason: ' | cut -c1-200 | tail -4; }
+K=com.goreecloud.shadeproof
+state() { sh dumpsys statusbar | grep -iE 'mDisabled1|pkg=com.goree' | head -4; }
+cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
+anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b events 2>/dev/null | grep -c 'am_anr')"; timeout 60 "$A" logcat -d -b events 2>/dev/null | grep 'am_anr' | cut -c1-170 | tail -4; }
 sh 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
 post() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running.'"; sh "cmd notification post -t 'Backup finished' b 'All folders are saved.'"; sh "cmd notification post -t 'Photos added' c 'Twelve new photos.'"; }
 sleep 90; post | head -3; uptime
