@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "addon"
 SCRIPT_PATH = "system/addon.d/60-goreecloud.sh"
 RECEIPT_PATH = "product/etc/goreecloud/addon.list"
+REPLACED = "product/media/bootanimation.zip"
 META = "META-INF/com/google/android/"
 MAX_APK = 200 * 1024 * 1024
 MAX_PACKAGE = 1024 * 1024 * 1024
@@ -61,6 +62,10 @@ def load_config(path=ADDON / "addon.json"):
                 raise ValueError(f"invalid {key}: {app['package']}")
         if app["name"] in names or app["package"] in packages:
             raise ValueError(f"listed twice: {app['package']}")
+        privileged, allowed = app.get("privileged", False), app.get("permissions", [])
+        if type(privileged) is not bool or bool(allowed) != privileged or len(set(allowed)) != len(allowed) \
+                or not all(re.fullmatch(r"(android|lineageos)\.permission\.[A-Z_]+", p) for p in allowed):
+            raise ValueError(f"system permissions not accepted: {app['package']}")
         names.add(app["name"])
         packages.add(app["package"])
     for stock in config.get("stock_removed", []):
@@ -71,6 +76,11 @@ def load_config(path=ADDON / "addon.json"):
         if stock["package"] in packages or stock["path"].rsplit("/", 1)[-1] in names:
             raise ValueError(f"both installed and removed: {stock['package']}")
         packages.add(stock["package"])
+    for entry in config.get("replaced", []):
+        if entry["path"] != REPLACED or not HEX64.fullmatch(entry["sha256"]) or entry["source"] != Path(entry["source"]).name:
+            raise ValueError(f"not a file that may be replaced: {entry['path']}")
+    if len(config.get("replaced", [])) > 1:
+        raise ValueError("a file is replaced twice")
     return config
 
 
@@ -79,7 +89,30 @@ def stock_paths(config):
 
 
 def app_path(app):
-    return f"product/app/{app['name']}/{app['name']}.apk"
+    folder = "priv-app" if app.get("privileged") else "app"
+    return f"product/{folder}/{app['name']}/{app['name']}.apk"
+
+
+def permission_path(app):
+    return f"product/etc/permissions/privapp-permissions-{app['name']}.xml"
+
+
+def permission_list(app):
+    """Android gives an app these permissions only when a file of the system names them."""
+    lines = "".join(f'        <permission name="{p}" />\n' for p in sorted(app["permissions"]))
+    return (f'<?xml version="1.0" encoding="utf-8"?>\n<permissions>\n    <privapp-permissions package="{app["package"]}">\n'
+            f'{lines}    </privapp-permissions>\n</permissions>\n').encode()
+
+
+def extra_files(config):
+    """Everything besides the apps: permission lists and the file that replaces one of LineageOS."""
+    files = {permission_path(a): permission_list(a) for a in config["apps"] if a.get("privileged")}
+    for entry in config.get("replaced", []):
+        data = (ADDON / "files" / entry["source"]).read_bytes()
+        if sha256(data) != entry["sha256"]:
+            raise ValueError(f"checksum differs from the reviewed one: {entry['source']}")
+        files[entry["path"]] = data
+    return files
 
 
 def read_keep(path, own=()):
@@ -157,7 +190,7 @@ def inspect_apk(path, tools):
         "package": first[1], "version_code": int(first[2]), "version_name": first[3],
         "signers": sorted(set(signers)), "debug_signer": bool(DEBUG_SIGNER.search(certs)),
         "debuggable": bool(re.search(r"^application-debuggable", badging, re.M)),
-        "packed_libs": packed,
+        "packed_libs": packed, "permissions": sorted(set(re.findall(r"^uses-permission: name='([^']+)'", badging, re.M))),
     }
 
 
@@ -183,6 +216,8 @@ def check_apk(app, path, tools, inspect=inspect_apk):
     if seen["packed_libs"]:
         # Android does not unpack these for an app inside the system.
         raise ValueError(f"{name}: compressed native libraries would not load from the system")
+    if set(app.get("permissions", [])) - set(seen["permissions"]):
+        raise ValueError(f"{name}: a listed system permission is not asked for by the app")
     return data
 
 
@@ -208,7 +243,7 @@ def package_bytes(config, mode, apks=None, keep=(), drop=()):
     """apks maps a package name to its already checked bytes."""
     entries = [("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
     if mode == "install":
-        payload = {app_path(a): apks[a["package"]] for a in config["apps"]}
+        payload = {app_path(a): apks[a["package"]] for a in config["apps"]} | extra_files(config)
         payload[SCRIPT_PATH] = update_script(sorted(payload) + [RECEIPT_PATH], keep, stock_paths(config))
         drop = [*drop, *(p for p in stock_paths(config) if p not in drop)]
         # The update script goes last: it must only exist once the apps do.
@@ -277,7 +312,7 @@ def main():
             if args.mode == "install":
                 if not args.apks:
                     raise ValueError("--apks is required")
-                own = [app_path(a) for a in config["apps"]] + [RECEIPT_PATH]
+                own = [app_path(a) for a in config["apps"]] + [*extra_files(config), RECEIPT_PATH]
                 keep = read_keep(args.keep, own)
                 drop = read_drop(args.drop, own, keep)
                 tools = build_tools(args.build_tools)

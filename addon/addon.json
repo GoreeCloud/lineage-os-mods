@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.5.0-dev.1",
+  "version": "0.6.0-dev.1",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -62,6 +62,24 @@
       "version_code": 1,
       "sha256": "e909850306bd321da212e85ec5ee66bfeb44d758b3b75df1b118480df12ec468",
       "signer_sha256": "8928cd1c1f5cb97aa91dd5668d3b60910323508da01834a7cbfade3970da6a7b"
+    },
+    {
+      "name": "GoreeCloudShade",
+      "package": "com.goreecloud.shade",
+      "version_name": "0.1.0-dev",
+      "version_code": 1,
+      "sha256": "aada69e635c79454fb7b914ac07731f8a158d944c25f1171e566b60599f9bcf8",
+      "signer_sha256": "c5cd83714be4c4eb2795ef4342e282351204ce1c0ff507ff6b7181e2187bb057",
+      "privileged": true,
+      "permissions": [
+        "android.permission.STATUS_BAR",
+        "android.permission.BLUETOOTH_PRIVILEGED",
+        "android.permission.MODIFY_PHONE_STATE",
+        "android.permission.READ_PRIVILEGED_PHONE_STATE",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.MODIFY_DAY_NIGHT_MODE",
+        "android.permission.START_ACTIVITIES_FROM_BACKGROUND"
+      ]
     }
   ],
   "stock_removed": [
@@ -94,6 +112,13 @@
       "name": "Calculator",
       "package": "com.android.calculator2",
       "path": "product/app/ExactCalculator"
+    }
+  ],
+  "replaced": [
+    {
+      "path": "product/media/bootanimation.zip",
+      "source": "bootanimation.zip",
+      "sha256": "a0ac866471ef26066808ce8a98cd8a4e583e71f688278421f2ad1c9508005785"
     }
   ]
 }

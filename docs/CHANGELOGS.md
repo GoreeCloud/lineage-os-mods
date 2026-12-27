@@ -1,13 +1,22 @@
 # Changes
 
+## 0.6.0-dev.1 — December 27, 2026
+
+- New: the GoreeCloud start animation, night blue. LineageOS's own waits beside it as `bootanimation.zip.original` and comes back when the add-on goes.
+- New: apps with system permissions. Each has its own list in the system. The phone check refuses a list that is not complete, because Android would not start with it. After an update such an app is left out when its list is missing.
+- New: GoreeCloud Shade 0.1.0-dev, the own notification shade. It is off until you switch it on under Settings, Accessibility, Shade.
+
+Not released and not yet installed.
+
 ## 0.5.0-dev.1 — December 27, 2026
 
 - New: GoreeCloud Memos 0.1.0-dev in the system.
 - New: LineageOS's own Contacts, Browser, Music and Calculator are removed from the system. GoreeCloud Contacts is the only contacts app then.
 - Fixed: the phone check refused an app when another package has a longer name that begins the same.
 - Known: GoreeCloud Contacts does not answer other apps yet. Buttons such as "add to contacts" in Messages do nothing until it does. The part of Android that stores contacts, and Android's own window for picking one, stay.
+- Tested on a DE2117 phone on December 27, 2026: installed from recovery. After the restart every file matched and no crash was logged.
 
-Not released and not yet installed.
+Not released, and not yet through a LineageOS update.
 
 ## 0.4.0-dev.1 — December 26, 2026
 

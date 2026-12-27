@@ -22,7 +22,8 @@ def fake_config(apks):
 
 def identity(app, **changes):
     seen = {"package": app["package"], "version_code": app["version_code"], "version_name": app["version_name"],
-            "signers": [app["signer_sha256"]], "debug_signer": False, "debuggable": False, "packed_libs": []}
+            "signers": [app["signer_sha256"]], "debug_signer": False, "debuggable": False, "packed_libs": [],
+            "permissions": ["android.permission.VIBRATE", *app.get("permissions", [])]}
     return {**seen, **changes}
 
 
@@ -148,7 +149,7 @@ class Package(unittest.TestCase):
         settings, listed = addon.check_package(data)
         self.assertEqual(settings["mode"], "install")
         self.assertEqual(listed[-1]["path"], addon.SCRIPT_PATH)
-        self.assertEqual(len(listed), len(self.config["apps"]) + 1)
+        self.assertEqual(len(listed), len(self.config["apps"]) + len(addon.extra_files(self.config)) + 1)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "p.zip"
             path.write_bytes(data)
@@ -205,6 +206,80 @@ class FakePhone:
 
     def pull(self, source, target):
         Path(target).write_bytes(source.encode())
+
+
+class SystemParts(unittest.TestCase):
+    """An app with system permissions, and the start animation."""
+    P = "android.permission.STATUS_BAR"
+
+    def setUp(self):
+        self.config = addon.load_config()
+        self.app = {**self.config["apps"][0], "privileged": True, "permissions": [self.P, "android.permission.MODIFY_PHONE_STATE"]}
+        self.config["apps"] = [self.app]
+
+    def load(self, change):
+        config = json.loads((ROOT / "addon/addon.json").read_text())
+        change(config)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "addon.json"
+            path.write_text(json.dumps(config))
+            return addon.load_config(path)
+
+    def test_the_app_and_its_list(self):
+        folder = self.app["name"]
+        self.assertEqual(addon.app_path(self.app), f"product/priv-app/{folder}/{folder}.apk")
+        files = addon.extra_files(self.config)
+        text = files[f"product/etc/permissions/privapp-permissions-{folder}.xml"].decode()
+        self.assertIn(f'<privapp-permissions package="{self.app["package"]}">', text)
+        self.assertEqual(text.count("<permission name="), 2)
+        data = addon.package_bytes({**self.config, "apps": [{**self.app, "sha256": addon.sha256(b"x")}]}, "install", {self.app["package"]: b"x"})
+        self.assertIn(f"product/etc/permissions/privapp-permissions-{folder}.xml", [e["path"] for e in addon.check_package(data)[1]])
+
+    def test_bad_permission_lists_are_refused(self):
+        for changes in ({"privileged": True}, {"privileged": True, "permissions": []}, {"permissions": [self.P]}, {"privileged": "yes", "permissions": [self.P]},
+                        {"privileged": True, "permissions": [self.P, self.P]}, {"privileged": True, "permissions": ['x" /><permission name="y']}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                self.load(lambda c: c["apps"][0].update(changes))
+
+    def test_a_listed_permission_must_be_asked_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.apk"
+            path.write_bytes(b"apk")
+            app = {**self.app, "sha256": addon.sha256(b"apk")}
+            self.assertEqual(addon.check_apk(app, path, None, lambda *_: identity(app)), b"apk")
+            with self.assertRaises(ValueError):
+                addon.check_apk(app, path, None, lambda *_: identity(app, permissions=[self.P]))
+
+    def test_the_phone_would_not_start_without_a_complete_list(self):
+        def problems(asked, **levels):
+            device = FakePhone(self.config, **{f"dumpsys package permission android.permission.{k}": f"uid=1000 type=0 prot={v}" for k, v in levels.items()})
+            return phone.check_privileged(device, self.config, {self.app["package"]: ["android.permission." + a for a in asked]})
+        both = {"STATUS_BAR": "signature|privileged", "MODIFY_PHONE_STATE": "signature|privileged|role"}
+        self.assertEqual(problems(both, **both), [])
+        self.assertEqual(problems([*both, "VIBRATE"], **both, VIBRATE="normal"), [])
+        self.assertEqual(len(problems([*both, "REBOOT"], **both, REBOOT="signature|privileged")), 1)
+        self.assertEqual(len(problems(both, **{**both, "STATUS_BAR": "signature"})), 1)
+
+    def test_only_the_start_animation_can_be_replaced(self):
+        self.assertIn(addon.REPLACED, addon.extra_files(addon.load_config()))
+        for key, value in (("path", "product/etc/build.prop"), ("path", "product/media/../x"), ("source", "../addon.json"), ("sha256", "0")):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                self.load(lambda c: c["replaced"][0].update({key: value}))
+        with self.assertRaises(ValueError):
+            self.load(lambda c: c["replaced"].append(c["replaced"][0]))
+        with self.assertRaises(ValueError):
+            addon.extra_files({"apps": [], "replaced": [{"path": addon.REPLACED, "source": "bootanimation.zip", "sha256": "0" * 64}]})
+
+    def test_the_start_animation_is_complete(self):
+        with zipfile.ZipFile(ROOT / "addon/files/bootanimation.zip") as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual({i.compress_type for i in z.infolist()}, {zipfile.ZIP_STORED})
+            lines = z.read("desc.txt").decode().splitlines()
+            self.assertEqual(lines[0], "720 720 30")
+            self.assertEqual([line.split()[:2] for line in lines[1:]], [["c", "1"], ["c", "0"], ["c", "1"]])
+            frames = [n for n in z.namelist() if n.endswith(".png")]
+            self.assertEqual(frames, sorted(frames, key=lambda n: n[-8:]))
+            self.assertEqual(len(frames), 150)
 
 
 class PhoneCheck(unittest.TestCase):

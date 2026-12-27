@@ -61,14 +61,25 @@ fix_dirs() {
   fix_dirs "$(dirname "$1")"
 }
 
+# An app with system permissions stops the phone from starting when its list is missing.
+permitted() {
+  case "$1" in product/priv-app/*/*) ;; *) return 0 ;; esac
+  NAME=${1#product/priv-app/}
+  [ -s "$(get_output_path "$S/product/etc/permissions/privapp-permissions-${NAME%%/*}.xml")" ]
+}
+
 # A file cut short by a full partition is worse than a missing one.
 restore_checked() {
+  permitted "$1" || { echo "GoreeCloud: left out, its permission list is missing: $1"; return; }
   SIZE=$(stat -c %s "$C/$S/$1")
-  restore_file "$S/$1"
   OUT=$(get_output_path "$S/$1")
+  # The new system brings its own start animation. It waits beside ours.
+  case "$1" in product/media/bootanimation.zip) if [ -f "$OUT" ]; then mv -f "$OUT" "$OUT.original"; fi ;; esac
+  restore_file "$S/$1"
   if [ "$(stat -c %s "$OUT" 2>/dev/null)" != "$SIZE" ]; then
     echo "GoreeCloud: could not restore $1"
     rm -f "$OUT"
+    if [ -f "$OUT.original" ]; then mv -f "$OUT.original" "$OUT"; fi
     return
   fi
   chown 0:0 "$OUT"

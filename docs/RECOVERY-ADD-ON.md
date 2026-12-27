@@ -65,6 +65,14 @@ If the phone does not start, sideload the official LineageOS ZIP of the same or 
 
 LineageOS runs `/system/addon.d/60-goreecloud.sh` during an update of the same main version. It copies the add-on and the kept items to the new system. A file that does not fit completely is left out, so no broken app stays behind. A new main version, such as LineageOS 25, needs a new add-on.
 
+## Apps with system permissions
+
+An app marked `privileged` in `addon/addon.json` goes to `/product/priv-app`, and its `permissions` become a list in `/product/etc/permissions`. **Android does not start when such an app asks for a system permission that its list does not have.** Three checks prevent that: the build refuses a permission that the app does not ask for, `tools.phone` compares the app with the phone's own rules, and the update script leaves the app out when its list was lost.
+
+## The start animation
+
+`/product/media/bootanimation.zip` is the only file of LineageOS that the add-on replaces. The original waits beside it and comes back when the add-on is removed. After a LineageOS update the new original waits there instead. The picture comes from `assets/boot-animation`.
+
 ## Add an app
 
 An app can go in when it has its own release key, is not a debug build, and is wanted on every start of the phone. Add it to `addon/addon.json` with the checksum and signer printed by `apksigner verify --print-certs`, raise the version, and run the tests.
