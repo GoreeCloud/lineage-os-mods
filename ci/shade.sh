@@ -39,11 +39,11 @@ sh am start -a android.settings.SETTINGS >/dev/null; sleep 5; sh am start -n $K/
 top() { sh dumpsys activity activities | grep -m1 topResumed | sed 's/.*u0 //'; }
 for k in integer/config_doubleTapPowerGestureMode integer/config_defaultDoubleTapPowerGestureAction integer/config_doublePressOnPowerBehavior integer/config_longPressOnPowerBehavior bool/config_cameraDoubleTapPowerGestureEnabled string/config_doublePressOnPowerTargetActivity; do echo "$k $(sh cmd overlay lookup android android:$k 2>&1 | head -1)"; done
 sh cmd overlay list com.android.systemui | grep switch; sh cmd overlay lookup com.android.systemui com.android.systemui:string/config_cameraGesturePackage
-try() { sh input keyevent HOME; sleep 2; timeout 60 "$A" logcat -c; echo "-- $1"; sh "$2"; sleep 4; echo "result: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; timeout 60 "$A" logcat -d | grep -vE 'adbd|WCT|Transition|setClientSurface|AppCompat' | grep -iE 'START u0|power|PhoneWindow|GCPROOF|GestureLauncher|denied|SecurityEx|multipress' | tail -14 | cut -c1-230; sh input keyevent WAKEUP; sh wm dismiss-keyguard; }
+try() { sh input keyevent HOME; sleep 2; timeout 60 "$A" logcat -c; echo "-- $1"; sh "$2"; sleep 4; echo "result: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; timeout 60 "$A" logcat -d | grep -vE 'adbd|WCT|Transition|setClientSurface|AppCompat' | grep -iE 'START u0|power|wallet|PhoneWindow|GCPROOF|GestureLauncher|denied|SecurityEx|multipress' | tail -14 | cut -c1-230; sh input keyevent WAKEUP; sh wm dismiss-keyguard; }
 E1=$(sh getevent -pl | grep -B12 KEY_POWER | grep -oE '/dev/input/event[0-9]+' | tail -1); echo "power key at $E1"
 PRESS="for i in 1 2; do sendevent $E1 1 116 1; sendevent $E1 0 0 0; sleep 0.05; sendevent $E1 1 116 0; sendevent $E1 0 0 0; sleep 0.09; done"
-try "camera way" "$PRESS"; cap 08-power 0
 sh "cmd role add-role-holder android.app.role.WALLET $K"; echo "wallet: $(sh cmd role get-role-holders android.app.role.WALLET)"; sh "settings put secure double_tap_power_button_gesture_enabled 1; settings put secure double_tap_power_button_gesture 1"; sleep 3
+sh reboot; sleep 25; timeout 240 "$A" wait-for-device; for _ in $(seq 1 60); do [ "$(timeout 20 "$A" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; timeout 30 "$A" root; sleep 4; timeout 60 "$A" wait-for-device; sleep 45; sh 'input keyevent WAKEUP; wm dismiss-keyguard; svc power stayon true'; echo "after a restart, wallet: $(sh cmd role get-role-holders android.app.role.WALLET)"
 try "wallet way" "$PRESS"; cap 09-power 0
 sh "am start -n $K/.V" ; sleep 3; echo "direct: $(top)"
 sh "locksettings set-pin 1234; svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 5
