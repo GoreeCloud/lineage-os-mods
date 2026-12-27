@@ -1,7 +1,3 @@
 <resources>
   <string name="config_recentsComponentName">com.goreecloud.switchproof/com.goreecloud.switchproof.R</string>
-  <integer name="config_doublePressOnPowerBehavior">1</integer>
-  <string name="config_doublePressOnPowerTargetActivity">com.goreecloud.switchproof/com.goreecloud.switchproof.V</string>
-  <bool name="config_cameraDoubleTapPowerGestureEnabled">false</bool>
-  <bool name="config_goToSleepOnButtonPressTheaterMode">false</bool>
 </resources>
