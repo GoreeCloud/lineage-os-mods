@@ -18,7 +18,7 @@
     </service>
     <activity android:name=".H" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleTask" android:stateNotNeeded="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
     <activity android:name=".R" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleInstance" android:excludeFromRecents="true" android:taskAffinity=".r"/>
-    <activity android:name=".V" android:exported="false" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity=".v"/>
+    <activity android:name=".V" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:taskAffinity=".v"/>
     <service android:name=".Q" android:exported="true" android:permission="android.permission.STATUS_BAR_SERVICE"><intent-filter><action android:name="android.intent.action.QUICKSTEP_SERVICE"/></intent-filter></service>
   </application>
 </manifest>
