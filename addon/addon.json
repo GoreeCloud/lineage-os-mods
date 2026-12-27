@@ -68,7 +68,7 @@
       "package": "com.goreecloud.shade",
       "version_name": "0.1.0-dev",
       "version_code": 1,
-      "sha256": "aada69e635c79454fb7b914ac07731f8a158d944c25f1171e566b60599f9bcf8",
+      "sha256": "45af035e3484cc41625ab9813b052dd142b111be63a2d2bdc5fdac0d501985fc",
       "signer_sha256": "c5cd83714be4c4eb2795ef4342e282351204ce1c0ff507ff6b7181e2187bb057",
       "privileged": true,
       "permissions": [
