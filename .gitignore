@@ -11,3 +11,5 @@ evidence/
 __pycache__/
 *.pyc
 local/
+# The approved start animation belongs to the source.
+!addon/files/bootanimation.zip

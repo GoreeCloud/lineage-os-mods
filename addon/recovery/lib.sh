@@ -13,6 +13,8 @@ RECEIPT=product/etc/goreecloud/addon.list
 UPDATE_SCRIPT=system/addon.d/60-goreecloud.sh
 # Dropped apps wait here, on their own partition, until everything else is done.
 ATTIC=.goreecloud-dropped
+# The one file of LineageOS that is replaced. Its original waits beside it.
+REPLACED=product/media/bootanimation.zip
 FILE_LABEL=u:object_r:system_file:s0
 
 say() { echo "$1"; }
@@ -130,7 +132,13 @@ check_space() {
     need=0
     while read -r sum size path; do
       countable "$size" || { say "Size not accepted: $path"; return 1; }
-      case "$path" in "$prefix"/*) need=$((need + size / 1024 + 4)) ;; esac
+      case "$path" in "$prefix"/*) need=$((need + size / 1024 + 4)) ;; *) continue ;; esac
+      # The original is copied before it is replaced.
+      if [ "$path" = "$REPLACED" ] && [ -f "$(real_path "$path")" ]; then
+        size=$(stat -c %s "$(real_path "$path")")
+        countable "$size" || { say "Size not accepted: $path"; return 1; }
+        need=$((need + size / 1024 + 4))
+      fi
     done < "$STAGE/payload.list"
     [ "$need" -gt 0 ] || continue
     free=$(free_kb "$(real_path "$prefix/.")")
@@ -233,6 +241,24 @@ listed() { cut -d' ' -f3 "$STAGE/payload.list" | grep -Fxq "$1"; }
 
 forget_file() { remember "$1" && rm -f "$(real_path "$1")"; }
 
+# Save LineageOS's own file once, the first time ours takes its place.
+keep_original() {
+  local dest
+  dest=$(real_path "$1")
+  if [ ! -f "$dest" ] || [ -e "$dest.original" ]; then return 0; fi
+  grep -Fq " $1" "$(real_path "$RECEIPT")" 2>/dev/null && return 0
+  remember "$1.original" && put_file "$dest" "$dest.original" "$(hash_of "$dest")"
+}
+
+# Put it back when ours goes.
+give_back() {
+  local dest
+  [ "$1" = "$REPLACED" ] || return 0
+  dest=$(real_path "$1")
+  [ -f "$dest.original" ] || return 0
+  put_file "$dest.original" "$dest" "$(hash_of "$dest.original")" && forget_file "$1.original"
+}
+
 # Files an earlier version of this add-on installed and this one no longer has.
 remove_retired() {
   local sum size path
@@ -247,6 +273,7 @@ remove_retired() {
       continue
     fi
     forget_file "$path" || return 1
+    give_back "$path" || return 1
     drop_empty_dir "$(dirname "$path")"
   done < "$WORK/receipt.before"
 }
@@ -260,7 +287,7 @@ set_dates() {
   countable_date "$stamp" || { say "The package has no valid date."; return 1; }
   while read -r sum size path; do
     case "$path" in
-      product/app/*/*.apk) touch -d "@$stamp" "$(real_path "$path")" "$(real_path "$(dirname "$path")")" || return 1 ;;
+      product/app/*/*.apk|product/priv-app/*/*.apk) touch -d "@$stamp" "$(real_path "$path")" "$(real_path "$(dirname "$path")")" || return 1 ;;
     esac
   done < "$STAGE/payload.list"
 }
@@ -285,6 +312,7 @@ install_all() {
   drop_others || return 1
   remove_retired || return 1
   while read -r sum size path; do
+    if [ "$path" = "$REPLACED" ]; then keep_original "$path" || { say "Could not save the original $path"; return 1; }; fi
     remember "$path" || { say "Could not save the old $path"; return 1; }
     put_file "$STAGE/payload/$path" "$(real_path "$path")" "$sum" || { say "Could not write $path"; return 1; }
   done < "$STAGE/payload.list"
@@ -314,6 +342,7 @@ remove_all() {
       continue
     fi
     forget_file "$path" || return 1
+    give_back "$path" || return 1
     drop_empty_dir "$(dirname "$path")"
   done < "$WORK/receipt.before"
   forget_file "$RECEIPT" || return 1

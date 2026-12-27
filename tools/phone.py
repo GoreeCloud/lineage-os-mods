@@ -79,7 +79,22 @@ def check_drop(phone, drop, stock=()):
     return problems, notes
 
 
-def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backup=None, drop=()):
+def check_privileged(phone, config, asked):
+    """A system app that asks for more than its list allows stops Android from starting."""
+    problems = []
+    for app in config["apps"]:
+        if not app.get("privileged"):
+            continue
+        for name in asked[app["package"]]:
+            seen = re.search(r"\bprot=(\S+)", phone.shell(f"dumpsys package permission {name}"))
+            if seen and "privileged" in seen[1].split("|") and name not in app["permissions"]:
+                problems.append(f"{app['package']}: {name} must be in its list, or the phone would not start")
+            if name in app["permissions"] and not (seen and "privileged" in seen[1].split("|")):
+                problems.append(f"{app['package']}: {name} is not a permission that this list can give")
+    return problems
+
+
+def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backup=None, drop=(), asked=None):
     """Return (problems, notes)."""
     problems, notes = [], []
     if phone.devices() != ["device"]:
@@ -125,6 +140,7 @@ def examine(phone, config, listed, keep, tools, inspect=addon.inspect_apk, backu
     for entry in keep:
         if phone.shell(f"[ -e /{entry} ] && echo yes") != "yes":
             problems.append(f"to be kept, but not on the phone: {entry}")
+    problems += check_privileged(phone, config, asked or {})
     more, about = check_drop(phone, drop, config.get("stock_removed", []))
     problems += more
     notes += about
@@ -158,10 +174,18 @@ def main():
         settings, listed = addon.check_package(args.package.read_bytes())
         if settings["mode"] == "install":
             expected = {addon.app_path(a): a["sha256"] for a in config["apps"]}
+            expected.update({path: addon.sha256(data) for path, data in addon.extra_files(config).items()})
             if {e["path"]: e["sha256"] for e in listed if e["path"] != addon.SCRIPT_PATH} != expected:
                 raise ValueError("the package was not built from this addon.json")
+        tools, asked = addon.build_tools(args.build_tools), {}
+        with zipfile.ZipFile(args.package) as z, tempfile.TemporaryDirectory(prefix="gc-asked-") as folder:
+            for app in config["apps"]:
+                if app.get("privileged") and settings["mode"] == "install":
+                    copy = Path(folder) / f"{app['package']}.apk"
+                    copy.write_bytes(z.read("payload/" + addon.app_path(app)))
+                    asked[app["package"]] = addon.inspect_apk(copy, tools)["permissions"]
         problems, notes = examine(Phone(args.adb), config, listed, addon.read_keep(args.keep),
-                                  addon.build_tools(args.build_tools), backup=args.backup, drop=settings["drop"])
+                                  tools, backup=args.backup, drop=settings["drop"], asked=asked)
         for note in notes:
             print(" ", note)
         for problem in problems:

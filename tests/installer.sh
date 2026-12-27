@@ -68,6 +68,35 @@ ok "the receipt folder is gone" no "$(yes_no test -e "$PROD_DIR/etc/goreecloud")
 ok "the system's own files stay" yes "$(yes_no test -s "$PROD_DIR/etc/build.prop")"
 rm -rf "$WORK"; ok "removing twice is refused" no "$(yes_no remove_all)"
 
+# --- The start animation: LineageOS's own file waits beside ours ---
+B=product/media/bootanimation.zip
+boot() { fresh; mkdir -p "$PROD_DIR/media"; printf stock-boot > "$T/phone/$B"; add "$B" our-boot; add product/etc/permissions/privapp-permissions-GoreeCloudShade.xml list; add product/priv-app/GoreeCloudShade/GoreeCloudShade.apk shade; }
+boot; BEFORE=$(tree)
+ok "the start animation installs" yes "$(yes_no install_all)"
+ok "ours is in place" our-boot "$(text_of "$T/phone/$B")"
+ok "the original waits" stock-boot "$(text_of "$T/phone/$B.original")"
+ok "an app with system permissions is in place" "shade list" "$(text_of "$PROD_DIR/priv-app/GoreeCloudShade/GoreeCloudShade.apk") $(text_of "$PROD_DIR/etc/permissions/privapp-permissions-GoreeCloudShade.xml")"
+ok "Android will look at it again" 2055000000 "$(stat -c %Y "$PROD_DIR/priv-app/GoreeCloudShade")"
+rm -rf "$WORK"; ok "installing again works" yes "$(yes_no install_all)"
+ok "the original is still LineageOS's" stock-boot "$(text_of "$T/phone/$B.original")"
+rm -rf "$WORK"; grep -v "$B" "$STAGE/payload.list" > "$T/list"; cp "$T/list" "$STAGE/payload.list"
+ok "a version without it installs" yes "$(yes_no install_all)"
+ok "then LineageOS's own is back" stock-boot "$(text_of "$T/phone/$B")"
+ok "and nothing waits any more" no "$(yes_no test -e "$T/phone/$B.original")"
+boot; install_all >/dev/null; rm -rf "$WORK"
+ok "removing works with it" yes "$(yes_no remove_all)"
+ok "removing gives LineageOS's own back" stock-boot "$(text_of "$T/phone/$B")"
+ok "the app with system permissions is gone" "no no" "$(yes_no test -e "$PROD_DIR/priv-app/GoreeCloudShade") $(yes_no test -e "$PROD_DIR/etc/permissions/privapp-permissions-GoreeCloudShade.xml")"
+ok "the shared folders stay" "yes yes" "$(yes_no test -d "$PROD_DIR/media") $(yes_no test -d "$PROD_DIR/etc/permissions")"
+boot; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; grep -v " system/" "$STAGE/payload.list" > "$T/list"; grep " system/" "$STAGE/payload.list" >> "$T/list"; cp "$T/list" "$STAGE/payload.list"; mkdir -p "$PROD_DIR/etc/permissions" "$PROD_DIR/priv-app"; BEFORE=$(tree)
+ok "a failure after the start animation is noticed" no "$(yes_no install_all)"
+ok "it can be undone" yes "$(yes_no roll_back)"
+ok "with LineageOS's own as before" "$BEFORE" "$(tree)"
+boot; install_all >/dev/null; rm -rf "$WORK"; grep -v "$B" "$STAGE/payload.list" > "$T/list"; cp "$T/list" "$STAGE/payload.list"; rm -rf "$SYS_DIR/addon.d"; printf x > "$SYS_DIR/addon.d"; grep -v " system/" "$STAGE/payload.list" > "$T/list"; grep " system/" "$STAGE/payload.list" >> "$T/list"; cp "$T/list" "$STAGE/payload.list"; BEFORE=$(tree)
+ok "a failure after giving it back is noticed" no "$(yes_no install_all)"
+ok "that can be undone too" yes "$(yes_no roll_back)"
+ok "with ours and the waiting original as before" "$BEFORE" "$(tree)"
+
 fresh; install_all >/dev/null; rm -rf "$WORK"; printf mine > "$T/phone/$I"
 ok "removing works with a changed file" yes "$(yes_no remove_all)"
 ok "a changed file is kept" mine "$(text_of "$T/phone/$I")"
@@ -201,6 +230,22 @@ export CUT=none
 sed -i "s|^product/app/Other\$||" "$UPD/run.sh"
 ok "an update runs with nothing extra to keep" yes "$(yes_no update)"
 ok "then only the add-on is carried over" "$NEW/$L" "$(find "$NEW/product" -type f)"
+
+# --- An update with the start animation and an app with system permissions ---
+SHADE=product/priv-app/GoreeCloudShade/GoreeCloudShade.apk; LIST=product/etc/permissions/privapp-permissions-GoreeCloudShade.xml
+mkdir -p "$PROD_DIR/media" "$PROD_DIR/priv-app/GoreeCloudShade" "$PROD_DIR/etc/permissions"
+printf our-boot > "$PROD_DIR/media/bootanimation.zip"; printf old-stock > "$PROD_DIR/media/bootanimation.zip.original"; printf shade > "$PROD_DIR/${SHADE#product/}"; printf list > "$PROD_DIR/${LIST#product/}"
+sed -e "s|/tmp/backuptool.functions|$UPD/fn/backuptool.functions|" -e "s|chown 0:0|: chown|" -e "s|@FILES@|$LIST\nproduct/media/bootanimation.zip\n$SHADE|" -e "s|@KEPT@||" -e "s|@STOCK@||" "$SRC/60-goreecloud.sh" > "$UPD/run.sh"
+parts() { rm -rf "$C" "$NEW"; mkdir -p "$C" "$NEW/product/media" "$NEW/product/priv-app"; printf new-stock > "$NEW/product/media/bootanimation.zip"; for s in pre-backup backup post-backup pre-restore restore post-restore; do sh "$UPD/run.sh" "$s" || return 1; done; }
+ok "an update with them runs" yes "$(yes_no parts)"
+ok "our start animation survives" our-boot "$(text_of "$NEW/product/media/bootanimation.zip")"
+ok "the new system's own waits" new-stock "$(text_of "$NEW/product/media/bootanimation.zip.original")"
+ok "the app and its list survive" "shade list" "$(text_of "$NEW/$SHADE") $(text_of "$NEW/$LIST")"
+export CUT=bootanimation.zip; parts >/dev/null 2>&1
+ok "ours cut short gives way to the new system's own" new-stock "$(text_of "$NEW/product/media/bootanimation.zip")"
+export CUT=privapp-permissions-GoreeCloudShade.xml; parts >/dev/null 2>&1
+ok "without its list the app is left out, so the phone starts" "no no" "$(yes_no test -e "$NEW/$LIST") $(yes_no test -e "$NEW/$SHADE")"
+export CUT=none
 
 rm -rf "$T/phone" "$T/stage" "$T/work" "$UPD" "$T/list"
 echo "$COUNT checks, $FAILED failed"
