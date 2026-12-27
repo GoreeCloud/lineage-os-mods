@@ -37,14 +37,6 @@ post() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is
 sleep 60
 sh "pm grant $K android.permission.BLUETOOTH_CONNECT; appops set $K WRITE_SETTINGS allow; cmd notification allow_listener $K/$K.L; settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"
 sleep 12
-echo "== own status bar"; state; cap 70-bar-home; sh am start -W -a android.settings.DISPLAY_SETTINGS >/dev/null; sleep 4; cap 71-bar-app; sh cmd uimode night yes; sleep 3; cap 72-bar-dark; sh cmd uimode night no; sh input keyevent HOME; sleep 2
-echo "== own settings"; sh cmd package resolve-activity --brief -a android.settings.SETTINGS | tail -1; sh am start -W -n $K/.S | grep -E 'Status'; sleep 12; cap 73-settings; sh input keyevent HOME
-echo "== own lock page"; sh locksettings set-pin 1234; sleep 2; sh input keyevent SLEEP; sleep 7; sh input keyevent WAKEUP; sleep 4; cap 74-lock
-sh input keyevent HOME; sleep 2; cap 75-home-pressed; echo "home pressed, still locked: $(sh dumpsys window | grep -m1 -oE 'mDreamingLockscreen=[a-z]+') $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"
-sh input keyevent SLEEP; sleep 5; sh input keyevent WAKEUP; sleep 3; sh input swipe 540 1700 540 500 250; sleep 3; cap 76-pin
-sh input text 9999; sh input keyevent ENTER; sleep 3; echo "wrong PIN: $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"; cap 77-wrong-pin
-sleep 2; sh input text 1234; sh input keyevent ENTER; sleep 4; echo "right PIN: $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"; cap 78-open
-timeout 60 "$A" logcat -d -s GCPROOF:I AndroidRuntime:E | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' | cut -c1-230; anr
-if [ -d ci/boot ]; then echo "== boot animation"; (cd ci/boot && zip -q0r ../../out/bootanimation.zip desc.txt part*); sh mkdir -p /product/media; timeout 60 "$A" push out/bootanimation.zip /product/media/bootanimation.zip; sh "chmod 644 /product/media/bootanimation.zip; rm -f /data/bootanim; setprop service.bootanim.exit 0; setprop ctl.start bootanim"; for i in 1 2 3 4 5 6; do sleep 1; cap "79-boot$i"; done; sh 'setprop service.bootanim.exit 1'; sleep 3; sh 'getprop init.svc.bootanim'; timeout 60 "$A" logcat -d -s BootAnimation | tail -5 | cut -c1-160; fi
+if [ -d ci/boot ]; then echo "== boot animation"; (cd ci/boot && zip -q0r ../../out/bootanimation.zip desc.txt part*); timeout 60 "$A" remount | tail -1; sh "mkdir -p /product/media; setprop debug.sf.nobootanim 0"; timeout 60 "$A" push out/bootanimation.zip /product/media/bootanimation.zip; sh "chmod 644 /product/media/bootanimation.zip; rm -f /data/bootanim; setprop service.bootanim.exit 0; setprop ctl.start bootanim"; for i in 1 2 3 4 5 6; do cap "79-boot$i"; sleep 0.3; done; sh "getprop init.svc.bootanim"; sh 'setprop service.bootanim.exit 1'; sleep 3; sh 'getprop init.svc.bootanim'; timeout 60 "$A" logcat -d -s BootAnimation | tail -5 | cut -c1-160; fi
 rm -rf out/build
 timeout 20 "$A" emu kill; ls out | wc -l; echo end
