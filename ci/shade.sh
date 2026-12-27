@@ -34,25 +34,17 @@ cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
 anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b events 2>/dev/null | grep -c 'am_anr')"; timeout 60 "$A" logcat -d -b events 2>/dev/null | grep 'am_anr' | cut -c1-170 | tail -4; }
 sh 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
 post() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running.'"; sh "cmd notification post -t 'Backup finished' b 'All folders are saved.'"; sh "cmd notification post -t 'Photos added' c 'Twelve new photos.'"; }
-sleep 90; post >/dev/null; uptime
-echo "== without our app"; anr
-for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done; anr
-sh input swipe 540 5 540 1500 400; sleep 3; cap 60-android; sh cmd statusbar collapse; sleep 2
-echo "== with our app"
+sleep 60
 sh "pm grant $K android.permission.BLUETOOTH_CONNECT; appops set $K WRITE_SETTINGS allow; cmd notification allow_listener $K/$K.L; settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"
-sleep 12; state; cap 59-strip
-sh dumpsys input | grep -iE -A14 'name=.*shadeproof' | grep -iE 'name=|flags|frame=|touchableRegion' | cut -c1-260 | head -8
-sh dumpsys window windows | grep -E 'Window #' | head -14 | cut -c1-150
-sh input tap 540 50; sleep 1; sh input swipe 540 60 540 1500 600; sleep 3; cap 58-swipe-from-60; timeout 60 "$A" logcat -d -s GCPROOF:I | cut -c1-200 | tail -12; echo "-- go on"
-for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done
-sh input swipe 540 5 540 1500 400; sleep 3; cap 61-ours; sh input swipe 540 1800 540 200 300; sleep 2; cap 62-closed
-sh cmd statusbar expand-notifications; sleep 3; cap 63-android-asked; anr
-echo "== after a crash of our app"
-sh "am crash $K"; sleep 4; state; sh "settings put secure enabled_accessibility_services ''"; sh am force-stop $K; sleep 4; state
-sh input swipe 540 5 540 1500 400; sleep 3; cap 64-after-crash; sh cmd statusbar collapse
-echo "== back again, then the switches"
-sh "settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"; sleep 100
-sh input keyevent SLEEP; sleep 2; sh input keyevent WAKEUP; sleep 3; sh input swipe 540 5 540 1500 400; sleep 3; cap 65-lock-screen
-timeout 60 "$A" logcat -d -s GCPROOF:I | cut -c1-220; anr
+sleep 12
+echo "== own status bar"; state; cap 70-bar-home; sh am start -W -a android.settings.DISPLAY_SETTINGS >/dev/null; sleep 4; cap 71-bar-app; sh cmd uimode night yes; sleep 3; cap 72-bar-dark; sh cmd uimode night no; sh input keyevent HOME; sleep 2
+echo "== own settings"; sh cmd package resolve-activity --brief -a android.settings.SETTINGS | tail -1; sh am start -W -n $K/.S | grep -E 'Status'; sleep 12; cap 73-settings; sh input keyevent HOME
+echo "== own lock page"; sh locksettings set-pin 1234; sleep 2; sh input keyevent SLEEP; sleep 7; sh input keyevent WAKEUP; sleep 4; cap 74-lock
+sh input keyevent HOME; sleep 2; cap 75-home-pressed; echo "home pressed, still locked: $(sh dumpsys window | grep -m1 -oE 'mDreamingLockscreen=[a-z]+') $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"
+sh input keyevent SLEEP; sleep 5; sh input keyevent WAKEUP; sleep 3; sh input swipe 540 1700 540 500 250; sleep 3; cap 76-pin
+sh input text 9999; sh input keyevent ENTER; sleep 3; echo "wrong PIN: $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"; cap 77-wrong-pin
+sleep 2; sh input text 1234; sh input keyevent ENTER; sleep 4; echo "right PIN: $(sh dumpsys trust | grep -m1 -oE 'deviceLocked=[0-9]')"; cap 78-open
+timeout 60 "$A" logcat -d -s GCPROOF:I AndroidRuntime:E | sed -E 's/^[0-9-]+ [0-9:.]+ +[0-9]+ +[0-9]+ //' | cut -c1-230; anr
+if [ -d ci/boot ]; then echo "== boot animation"; (cd ci/boot && zip -q0r ../../out/bootanimation.zip desc.txt part*); sh mkdir -p /product/media; timeout 60 "$A" push out/bootanimation.zip /product/media/bootanimation.zip; sh "chmod 644 /product/media/bootanimation.zip; rm -f /data/bootanim; setprop service.bootanim.exit 0; setprop ctl.start bootanim"; for i in 1 2 3 4 5 6; do sleep 1; cap "79-boot$i"; done; sh 'setprop service.bootanim.exit 1'; sleep 3; sh 'getprop init.svc.bootanim'; timeout 60 "$A" logcat -d -s BootAnimation | tail -5 | cut -c1-160; fi
 rm -rf out/build
 timeout 20 "$A" emu kill; ls out | wc -l; echo end

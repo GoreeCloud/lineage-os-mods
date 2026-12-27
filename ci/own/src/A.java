@@ -11,11 +11,11 @@ public class A extends AccessibilityService {
   WindowManager.LayoutParams lp(int height, int flags) { WindowManager.LayoutParams p = new WindowManager.LayoutParams(-1, height, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT); p.gravity = Gravity.TOP; p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; p.setFitInsetsTypes(0); return p; }
   protected void onServiceConnected() {
     wm = getSystemService(WindowManager.class);
-    t("turn Android's shade off", () -> { Object s = getSystemService("statusbar"); call(s, "disable", new Class<?>[]{int.class}, 0x00010000); return "accepted"; });
-    View strip = new View(this); float[] y = {0};
+    t("turn Android's shade off", () -> { Object s = getSystemService("statusbar"); call(s, "disable", new Class<?>[]{int.class}, 0x00010000 | 0x00020000 | 0x00100000 | 0x00800000); return "accepted"; });
+    TextView strip = new TextView(this); strip.setText("   6:42   GoreeCloud                     84 %"); strip.setTextColor(-1); strip.setTextSize(15); strip.setGravity(16); strip.setBackgroundColor(0xff17133f); float[] y = {0};
     strip.setOnTouchListener((v, e) -> { if (e.getAction() != MotionEvent.ACTION_MOVE) android.util.Log.i("GCPROOF", "strip touched " + MotionEvent.actionToString(e.getAction()) + " at " + e.getRawY()); if (e.getAction() == MotionEvent.ACTION_DOWN) y[0] = e.getRawY(); if ((e.getAction() == MotionEvent.ACTION_MOVE || e.getAction() == MotionEvent.ACTION_CANCEL) && e.getRawY() - y[0] > 24) show(); return true; });
     t("own strip over the status bar", () -> { wm.addView(strip, lp(100, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)); return "added"; }); h.postDelayed(() -> android.util.Log.i("GCPROOF", "strip on screen: " + strip.isAttachedToWindow() + " " + strip.isShown() + " " + strip.getWidth() + "x" + strip.getHeight()), 3000);
-    h.postDelayed(() -> new Thread(this::tests).start(), 60000);
+    registerReceiver(new BroadcastReceiver() { public void onReceive(Context c, Intent i) { if (getSystemService(KeyguardManager.class).isDeviceSecure()) t("own lock page started when the screen went off", () -> { startActivity(new Intent(A.this, K.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION)); return "asked"; }); } }, new IntentFilter(Intent.ACTION_SCREEN_OFF));
   }
   void show() {
     if (panel != null) return;

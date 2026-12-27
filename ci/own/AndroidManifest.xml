@@ -15,7 +15,17 @@
   <uses-permission android:name="android.permission.MODIFY_DAY_NIGHT_MODE"/>
   <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL"/>
   <uses-permission android:name="android.permission.REBOOT"/>
-  <uses-permission android:name="android.permission.NETWORK_AIRPLANE_MODE"/>
+  <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
+  <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"/>
+  <uses-permission android:name="android.permission.SHOW_KEYGUARD_MESSAGE"/>
+  <uses-permission android:name="android.permission.SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE"/>
+  <uses-permission android:name="android.permission.CHANGE_OVERLAY_PACKAGES"/>
+  <uses-permission android:name="android.permission.SET_TIME_ZONE"/>
+  <uses-permission android:name="android.permission.FORCE_STOP_PACKAGES"/>
+  <uses-permission android:name="android.permission.DELETE_PACKAGES"/>
+  <uses-permission android:name="android.permission.MANAGE_USERS"/>
+  <uses-permission android:name="android.permission.LOCAL_MAC_ADDRESS"/>
+  <uses-permission android:name="android.permission.OVERRIDE_WIFI_CONFIG"/>
   <application android:label="Shade proof" android:usesNonSdkApi="true">
     <service android:name=".A" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
       <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
@@ -24,5 +34,7 @@
     <service android:name=".L" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
       <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
     </service>
+    <activity android:name=".K" android:exported="false" android:showWhenLocked="true" android:excludeFromRecents="true" android:launchMode="singleInstance" android:taskAffinity=".lock" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
+    <activity android:name=".S" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"><intent-filter android:priority="1000"><action android:name="android.settings.SETTINGS"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></activity>
   </application>
 </manifest>
