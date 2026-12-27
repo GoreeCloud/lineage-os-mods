@@ -34,13 +34,16 @@ cap() { timeout 60 "$A" exec-out screencap -p > "out/$1.png"; }
 anr() { echo "hangs so far: $(timeout 60 "$A" logcat -d -b events 2>/dev/null | grep -c 'am_anr')"; timeout 60 "$A" logcat -d -b events 2>/dev/null | grep 'am_anr' | cut -c1-170 | tail -4; }
 sh 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0'
 post() { sh "cmd notification post -S bigtext -t 'Server check' a 'Everything is running.'"; sh "cmd notification post -t 'Backup finished' b 'All folders are saved.'"; sh "cmd notification post -t 'Photos added' c 'Twelve new photos.'"; }
-sleep 90; post | head -3; uptime
+sleep 90; post >/dev/null; uptime
 echo "== without our app"; anr
 for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done; anr
 sh input swipe 540 5 540 1500 400; sleep 3; cap 60-android; sh cmd statusbar collapse; sleep 2
 echo "== with our app"
 sh "pm grant $K android.permission.BLUETOOTH_CONNECT; appops set $K WRITE_SETTINGS allow; cmd notification allow_listener $K/$K.L; settings put secure enabled_accessibility_services $K/$K.A; settings put secure accessibility_enabled 1"
-sleep 12; state
+sleep 12; state; cap 59-strip
+sh dumpsys input | grep -iE -A14 'name=.*shadeproof' | grep -iE 'name=|flags|frame=|touchableRegion' | cut -c1-260 | head -8
+sh dumpsys window windows | grep -E 'Window #' | head -14 | cut -c1-150
+sh input tap 540 50; sleep 1; sh input swipe 540 60 540 1500 600; sleep 3; cap 58-swipe-from-60; timeout 60 "$A" logcat -d -s GCPROOF:I | cut -c1-200 | tail -12; echo "-- go on"
 for _ in 1 2 3; do sh input swipe 540 5 540 1500 400; sleep 3; sh input swipe 540 1800 540 200 300; sleep 3; done
 sh input swipe 540 5 540 1500 400; sleep 3; cap 61-ours; sh input swipe 540 1800 540 200 300; sleep 2; cap 62-closed
 sh cmd statusbar expand-notifications; sleep 3; cap 63-android-asked; anr

@@ -12,9 +12,9 @@ public class A extends AccessibilityService {
   protected void onServiceConnected() {
     wm = getSystemService(WindowManager.class);
     t("turn Android's shade off", () -> { Object s = getSystemService("statusbar"); call(s, "disable", new Class<?>[]{int.class}, 0x00010000); return "accepted"; });
-    View strip = new View(this); float[] y = {0};
-    strip.setOnTouchListener((v, e) -> { if (e.getAction() == MotionEvent.ACTION_DOWN) y[0] = e.getRawY(); if (e.getAction() == MotionEvent.ACTION_MOVE && e.getRawY() - y[0] > 80) show(); return true; });
-    t("own strip over the status bar", () -> { wm.addView(strip, lp(100, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)); return "added"; });
+    View strip = new View(this); strip.setBackgroundColor(0x80ff0000); float[] y = {0};
+    strip.setOnTouchListener((v, e) -> { if (e.getAction() != MotionEvent.ACTION_MOVE) android.util.Log.i("GCPROOF", "strip touched " + MotionEvent.actionToString(e.getAction()) + " at " + e.getRawY()); if (e.getAction() == MotionEvent.ACTION_DOWN) y[0] = e.getRawY(); if (e.getAction() == MotionEvent.ACTION_MOVE && e.getRawY() - y[0] > 80) show(); return true; });
+    t("own strip over the status bar", () -> { wm.addView(strip, lp(100, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)); return "added"; }); h.postDelayed(() -> android.util.Log.i("GCPROOF", "strip on screen: " + strip.isAttachedToWindow() + " " + strip.isShown() + " " + strip.getWidth() + "x" + strip.getHeight()), 3000);
     h.postDelayed(() -> new Thread(this::tests).start(), 60000);
   }
   void show() {
