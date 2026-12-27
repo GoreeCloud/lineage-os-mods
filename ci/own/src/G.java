@@ -5,6 +5,7 @@ public class G extends AccessibilityService {
   static void log(String s) { android.util.Log.i("GCPROOF", s); }
   public void onAccessibilityEvent(AccessibilityEvent e) {} public void onInterrupt() {}
   protected void onServiceConnected() {
+    getContentResolver().registerContentObserver(android.provider.Settings.Global.getUriFor("theater_mode_on"), false, new android.database.ContentObserver(new Handler(Looper.getMainLooper())) { public void onChange(boolean self) { int on = android.provider.Settings.Global.getInt(getContentResolver(), "theater_mode_on", 0); log("double press felt, theater=" + on); if (on == 1) { try { android.provider.Settings.Global.putInt(getContentResolver(), "theater_mode_on", 0); } catch (Exception e) { log("reset " + e); } } if (on == 1 || !mine) { mine = on == 1; startActivity(new Intent(G.this, V.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } else mine = false; } boolean mine; });
     WindowManager wm = getSystemService(WindowManager.class); Handler h = new Handler(Looper.getMainLooper()); View v = new View(this); float[] y = {0}; boolean[] held = {false};
     Runnable hold = () -> { held[0] = true; log("hold: own switcher"); startActivity(new Intent(this, R.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); };
     v.setOnTouchListener((w, e) -> { int a = e.getActionMasked(); if (a != MotionEvent.ACTION_MOVE) log("bottom touched " + MotionEvent.actionToString(a));
