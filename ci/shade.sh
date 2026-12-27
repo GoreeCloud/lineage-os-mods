@@ -35,17 +35,14 @@ sh "settings put secure enabled_accessibility_services $K/$K.G; settings put sec
 sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; sleep 4; sh settings get secure navigation_mode
 sh input keyevent HOME; cap 01-home
 sh am start -a android.settings.SETTINGS >/dev/null; sleep 6; sh am start -n com.android.deskclock/.DeskClock >/dev/null; sleep 1; sh am start -a android.intent.action.VIEW -t vnd.android.cursor.dir/contact -d content://com.android.contacts/contacts >/dev/null; sleep 6; cap 02-app
-echo "== swipe up"; sh input swipe 540 2385 540 1500 120; cap 03-after-up; sh dumpsys activity activities | grep -m1 topResumed
-sh am start -a android.settings.SETTINGS >/dev/null; sleep 4
-echo "== swipe up and hold"; sh "input motionevent DOWN 540 2385; input motionevent MOVE 540 2100; input motionevent MOVE 540 1800; sleep 1; input motionevent UP 540 1800"; cap 04-switcher 4; sh dumpsys activity activities | grep -m1 topResumed
-echo "== open and close"; sh am start -n $K/.R --es do open >/dev/null; sleep 6; sh dumpsys activity activities | grep -m1 topResumed; sh am start -n $K/.R --es do close >/dev/null; cap 05-after-close 4
-echo "== Android's own ways"; sh input keyevent APP_SWITCH; sleep 3; sh dumpsys activity activities | grep -m1 topResumed; cap 06-key
-sh am start -a android.settings.SETTINGS >/dev/null; sleep 4; echo "back gesture"; sh input swipe 2 1200 600 1200 200; sleep 3; sh dumpsys activity activities | grep -m1 topResumed
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton; sleep 5; sh am start -a android.settings.SETTINGS >/dev/null; sleep 4; sh input tap 860 2365; sleep 1; sh input tap 850 2340; cap 07-button 3; sh dumpsys activity activities | grep -m1 topResumed
-sh cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; sleep 3
-echo "== power twice"; sh input keyevent HOME; sleep 2; sh "input keyevent POWER; input keyevent POWER"; cap 08-power 3; sh dumpsys activity activities | grep -m1 topResumed; sh dumpsys power | grep -m1 mWakefulness=
-sh input keyevent HOME; sleep 2; sh input keyevent --doubletap POWER 2>&1 | head -2; cap 09-power 3; sh dumpsys activity activities | grep -m1 topResumed
-echo "== power twice while locked"; sh "locksettings set-pin 1234"; sh "svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER; input keyevent POWER"; cap 10-power-locked 3; sh dumpsys activity activities | grep -m1 topResumed; sh dumpsys power | grep -m1 mWakefulness=
+sh am start -a android.settings.SETTINGS >/dev/null; sleep 5; sh am start -n $K/.R >/dev/null; cap 04-switcher 4
+top() { sh dumpsys activity activities | grep -m1 topResumed | sed 's/.*u0 //'; }
+for k in integer/config_doubleTapPowerGestureMode integer/config_defaultDoubleTapPowerGestureAction integer/config_doublePressOnPowerBehavior integer/config_longPressOnPowerBehavior bool/config_cameraDoubleTapPowerGestureEnabled string/config_doublePressOnPowerTargetActivity; do echo "$k $(sh cmd overlay lookup android android:$k 2>&1 | head -1)"; done
+twice() { sh input keyevent HOME; sleep 2; sh "input keyevent POWER; input keyevent POWER"; sleep 4; echo "$1: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; }
+sh "settings put secure camera_double_tap_power_gesture_disabled 1"; sleep 2; twice "camera gesture off"; cap 08-power 0
+sh "settings put secure double_tap_power_button_gesture_enabled 0"; sleep 2; twice "both off"; cap 09-power 0
+sh "locksettings set-pin 1234; svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER; input keyevent POWER"; sleep 4; echo "from a dark, locked screen: $(top) $(sh dumpsys power | grep -m1 mWakefulness=) locked=$(sh dumpsys window | grep -m1 -o 'mDreamingLockscreen=[a-z]*')"; cap 10-power-locked 0
+sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER"; sleep 3; echo "one press: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"
 echo "== log"; timeout 60 "$A" logcat -d -s GCPROOF | tail -90 | cut -c1-230
 timeout 60 "$A" logcat -d -b crash | grep -E 'Process:|Exception' | sort | uniq -c | head; timeout 60 "$A" logcat -d -b events | grep -c am_anr
 rm -rf out/build; timeout 20 "$A" emu kill; echo end
