@@ -5,8 +5,9 @@
 - New: the GoreeCloud start animation, night blue. LineageOS's own waits beside it as `bootanimation.zip.original` and comes back when the add-on goes.
 - New: apps with system permissions. Each has its own list in the system. The phone check refuses a list that is not complete, because Android would not start with it. After an update such an app is left out when its list is missing.
 - New: GoreeCloud Shade 0.1.0-dev, the own notification shade. It is off until you switch it on under Settings, Accessibility, Shade.
+- Tested on a DE2117 phone on December 27, 2026: installed from recovery. After the restart every file matched and no crash was logged.
 
-Not released and not yet installed.
+Not released, and not yet through a LineageOS update. Shade was not in daily use yet.
 
 ## 0.5.0-dev.1 — December 27, 2026
 
