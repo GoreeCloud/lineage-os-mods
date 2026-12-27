@@ -46,7 +46,9 @@ class Config(unittest.TestCase):
 
     def test_removed_lineageos_apps_are_checked(self):
         good = json.loads((ROOT / "addon/addon.json").read_text())
-        self.assertEqual(addon.stock_paths(addon.load_config()), ["system_ext/priv-app/AudioFX", "system_ext/app/FM2"])
+        self.assertEqual(addon.stock_paths(addon.load_config()), ["system_ext/priv-app/AudioFX", "system_ext/app/FM2",
+                                                                         "product/priv-app/Contacts", "product/app/Jelly",
+                                                                         "product/app/Twelve", "product/app/ExactCalculator"])
         for key, value in (("path", "system_ext"), ("path", "system_ext/priv-app"), ("path", "system_ext/priv-app/A/oat"),
                            ("path", "system/priv-app/Settings"), ("path", "product/app/.."), ("path", "product/app/GoreeCloudLauncher"),
                            ("package", "com.goreecloud.launcher"), ("package", "x; rm")):
@@ -248,7 +250,8 @@ class PhoneCheck(unittest.TestCase):
         date = {f"stat -c %Y /{stock['path']} 2>/dev/null": "1230768000"}
         ask = f"pm list packages -f -u --user 0 {stock['package']}"
         right = f"package:/{stock['path']}/AudioFX.apk={stock['package']}"
-        for owner, count in ((right, 0), ("", 1), (right.replace("AudioFX", "Other"), 1), (right + ".more", 1)):
+        for owner, count in ((right, 0), ("", 1), (right.replace("AudioFX", "Other"), 1), (right + ".more", 1),
+                             (f"{right}\npackage:/system/priv-app/More/More.apk={stock['package']}picker", 0), (f"{right}\n{right}", 1)):
             with self.subTest(owner=owner):
                 device = FakePhone(self.config, **date, **{ask: owner})
                 self.assertEqual(len(self.problems(device=device, drop=[stock["path"]])), count)

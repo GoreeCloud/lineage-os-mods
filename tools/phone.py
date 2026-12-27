@@ -63,8 +63,10 @@ def check_drop(phone, drop, stock=()):
             notes.append(f"already gone: {entry}")
         elif entry in reviewed:
             # Named in addon.json on purpose. It must be exactly the app we mean.
-            owner = phone.shell(f"pm list packages -f -u --user 0 {reviewed[entry]['package']}")
-            if f"/{entry}/" not in owner or not owner.endswith("=" + reviewed[entry]["package"]):
+            # Android also lists every package whose name only begins like that.
+            package = reviewed[entry]["package"]
+            owners = [line for line in phone.shell(f"pm list packages -f -u --user 0 {package}").splitlines() if line.strip().endswith("=" + package)]
+            if len(owners) != 1 or f"/{entry}/" not in owners[0]:
                 problems.append(f"not the app that was reviewed: {entry}")
             else:
                 notes.append(f"LineageOS app, will be removed and stay removed: {reviewed[entry]['name']}")
