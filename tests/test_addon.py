@@ -249,7 +249,8 @@ class PhoneCheck(unittest.TestCase):
         date = {f"stat -c %Y /{stock['path']} 2>/dev/null": "1230768000"}
         ask = f"pm list packages -f -u --user 0 {stock['package']}"
         right = f"package:/{stock['path']}/AudioFX.apk={stock['package']}"
-        for owner, count in ((right, 0), ("", 1), (right.replace("AudioFX", "Other"), 1), (right + ".more", 1)):
+        for owner, count in ((right, 0), ("", 1), (right.replace("AudioFX", "Other"), 1), (right + ".more", 1),
+                             (f"{right}\npackage:/system/priv-app/More/More.apk={stock['package']}picker", 0), (f"{right}\n{right}", 1)):
             with self.subTest(owner=owner):
                 device = FakePhone(self.config, **date, **{ask: owner})
                 self.assertEqual(len(self.problems(device=device, drop=[stock["path"]])), count)
