@@ -38,10 +38,10 @@ sh am start -a android.settings.SETTINGS >/dev/null; sleep 6; sh am start -n com
 sh am start -a android.settings.SETTINGS >/dev/null; sleep 5; sh am start -n $K/.R >/dev/null; cap 04-switcher 4
 top() { sh dumpsys activity activities | grep -m1 topResumed | sed 's/.*u0 //'; }
 for k in integer/config_doubleTapPowerGestureMode integer/config_defaultDoubleTapPowerGestureAction integer/config_doublePressOnPowerBehavior integer/config_longPressOnPowerBehavior bool/config_cameraDoubleTapPowerGestureEnabled string/config_doublePressOnPowerTargetActivity; do echo "$k $(sh cmd overlay lookup android android:$k 2>&1 | head -1)"; done
-twice() { sh input keyevent HOME; sleep 2; sh "input keyevent POWER; input keyevent POWER"; sleep 4; echo "$1: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; }
+twice() { sh input keyevent HOME; sleep 2; sh "input keyevent POWER POWER"; sleep 4; echo "$1: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"; }
 sh "settings put secure camera_double_tap_power_gesture_disabled 1"; sleep 2; twice "camera gesture off"; cap 08-power 0
 sh "settings put secure double_tap_power_button_gesture_enabled 0"; sleep 2; twice "both off"; cap 09-power 0
-sh "locksettings set-pin 1234; svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER; input keyevent POWER"; sleep 4; echo "from a dark, locked screen: $(top) $(sh dumpsys power | grep -m1 mWakefulness=) locked=$(sh dumpsys window | grep -m1 -o 'mDreamingLockscreen=[a-z]*')"; cap 10-power-locked 0
+sh "locksettings set-pin 1234; svc power stayon false"; sh input keyevent HOME; sleep 1; sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER POWER"; sleep 4; echo "from a dark, locked screen: $(top) $(sh dumpsys power | grep -m1 mWakefulness=) locked=$(sh dumpsys window | grep -m1 -o 'mDreamingLockscreen=[a-z]*')"; cap 10-power-locked 0
 sh input keyevent SLEEP; sleep 4; sh "input keyevent POWER"; sleep 3; echo "one press: $(top) $(sh dumpsys power | grep -m1 mWakefulness=)"
 echo "== log"; timeout 60 "$A" logcat -d -s GCPROOF | tail -90 | cut -c1-230
 timeout 60 "$A" logcat -d -b crash | grep -E 'Process:|Exception' | sort | uniq -c | head; timeout 60 "$A" logcat -d -b events | grep -c am_anr
