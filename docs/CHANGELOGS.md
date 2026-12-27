@@ -2,6 +2,7 @@
 
 ## 0.5.0-dev.1 — December 27, 2026
 
+- New: GoreeCloud Memos 0.1.0-dev in the system.
 - New: LineageOS's own Contacts and Browser are removed from the system. GoreeCloud Contacts is the only contacts app then.
 - Known: GoreeCloud Contacts does not answer other apps yet. Buttons such as "add to contacts" in Messages do nothing until it does. The part of Android that stores contacts, and Android's own window for picking one, stay.
 
