@@ -84,6 +84,16 @@
       "name": "LineageOS Browser",
       "package": "org.lineageos.jelly",
       "path": "product/app/Jelly"
+    },
+    {
+      "name": "LineageOS Music",
+      "package": "org.lineageos.twelve",
+      "path": "product/app/Twelve"
+    },
+    {
+      "name": "Calculator",
+      "package": "com.android.calculator2",
+      "path": "product/app/ExactCalculator"
     }
   ]
 }

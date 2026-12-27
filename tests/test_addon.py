@@ -47,7 +47,8 @@ class Config(unittest.TestCase):
     def test_removed_lineageos_apps_are_checked(self):
         good = json.loads((ROOT / "addon/addon.json").read_text())
         self.assertEqual(addon.stock_paths(addon.load_config()), ["system_ext/priv-app/AudioFX", "system_ext/app/FM2",
-                                                                         "product/priv-app/Contacts", "product/app/Jelly"])
+                                                                         "product/priv-app/Contacts", "product/app/Jelly",
+                                                                         "product/app/Twelve", "product/app/ExactCalculator"])
         for key, value in (("path", "system_ext"), ("path", "system_ext/priv-app"), ("path", "system_ext/priv-app/A/oat"),
                            ("path", "system/priv-app/Settings"), ("path", "product/app/.."), ("path", "product/app/GoreeCloudLauncher"),
                            ("package", "com.goreecloud.launcher"), ("package", "x; rm")):

@@ -39,7 +39,7 @@ The remove package below does not bring these apps back. Install them again from
 
 ## Remove LineageOS's own apps
 
-`stock_removed` in `addon/addon.json` lists apps of LineageOS itself that must go, now AudioFX (the equalizer), FM Radio, Contacts and Browser. They are part of every LineageOS build, so the update script deletes them again after each update. The phone check confirms that each folder holds exactly the app that is named. A few small support files that only these apps used stay behind without effect.
+`stock_removed` in `addon/addon.json` lists apps of LineageOS itself that must go, now AudioFX (the equalizer), FM Radio, Contacts, Browser, Music and Calculator. They are part of every LineageOS build, so the update script deletes them again after each update. The phone check confirms that each folder holds exactly the app that is named. A few small support files that only these apps used stay behind without effect.
 
 To get one back, take it off the list, build and install the add-on again, and then update LineageOS. After removing the whole add-on, the next LineageOS update brings them back.
 
