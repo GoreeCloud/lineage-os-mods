@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.6.0-dev.1",
+  "version": "0.7.0-dev.1",
   "target": {
     "device": "dre",
     "sdk": 37,
@@ -66,13 +66,14 @@
     {
       "name": "GoreeCloudShade",
       "package": "com.goreecloud.shade",
-      "version_name": "0.1.0-dev",
-      "version_code": 1,
-      "sha256": "45af035e3484cc41625ab9813b052dd142b111be63a2d2bdc5fdac0d501985fc",
+      "version_name": "0.2.0-dev",
+      "version_code": 2,
+      "sha256": "8eab70bd8b92036dcbebf7c53e67b333fe39ec33a08f34668939d0c41f3456a8",
       "signer_sha256": "c5cd83714be4c4eb2795ef4342e282351204ce1c0ff507ff6b7181e2187bb057",
       "privileged": true,
       "permissions": [
         "android.permission.STATUS_BAR",
+        "android.permission.DUMP",
         "android.permission.BLUETOOTH_PRIVILEGED",
         "android.permission.MODIFY_PHONE_STATE",
         "android.permission.READ_PRIVILEGED_PHONE_STATE",

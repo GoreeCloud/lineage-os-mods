@@ -1,5 +1,12 @@
 # Changes
 
+## 0.7.0-dev.1 — December 27, 2026
+
+- Changed: GoreeCloud Shade 0.2.0-dev, with an own status bar, in blue. It needs one more system permission, `DUMP`, to learn whether the page behind the bar is light.
+- Fixed in it: Shade could stay away after unlocking with a PIN, and the VPN button always looked off.
+
+Not released and not yet installed.
+
 ## 0.6.0-dev.1 — December 27, 2026
 
 - New: the GoreeCloud start animation, night blue. LineageOS's own waits beside it as `bootanimation.zip.original` and comes back when the add-on goes.
