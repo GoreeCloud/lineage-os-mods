@@ -1,5 +1,7 @@
 # Planned features
 
+Internal document revision: rev.1 | Last edited: 2026-12-29T05:25:30+00:00 | External document version: 1.0.0
+
 None of these exist yet.
 
 | Feature | Needs first | Done when |
@@ -13,3 +15,7 @@ None of these exist yet.
 | GoreeCloud wallpapers and colors | Drawings approved by the owner | Shown correctly on the phone |
 | Replacing stock apps that GoreeCloud apps cover | The GoreeCloud app is stable in daily use | The stock app can be brought back |
 | Own LineageOS build with own keys | A build computer with at least 400 GB free and 32 GB memory | It starts, updates and can be undone |
+
+## Modular platform follow-up
+
+Planned: exact-build compatibility contracts, module dependency and conflict resolution, native Mods Manager, portable profiles, Mod Diff against verified device state, OTA protection and verified recovery. The manifest preview is only a first read-only step.

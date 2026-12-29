@@ -1,5 +1,7 @@
 # Implemented features
 
+Internal document revision: rev.1 | Last edited: 2026-12-29T05:25:30+00:00 | External document version: 1.0.0
+
 | Feature | Evidence | Limits |
 | --- | --- | --- |
 | Recovery add-on: build, install steps, undo on failure, remove | Unit tests, and the installer's own tests in dash, BusyBox and the shell of the DE2117 phone. Installed from recovery on December 26, 2026: all four files matched after the restart | Undo and the remove package not yet run in recovery |
@@ -11,3 +13,7 @@
 | Phone check before installing | Unit tests with a simulated phone, and a run against the real phone | Reads only |
 | APK checks: checksum, package, version, signer, debug | Unit tests, and builds with the real APKs | Needs Android build-tools |
 | Resource pack, boot animation file, compatibility list | Unit tests, daily check | The boot animation is a technical sample, not an approved design, and is not installed |
+
+## Development: manifest preview
+
+Offline manifest-intent preview outputs deterministic JSON for applications, intended paths, permissions, stock removals and OTA keep/drop entries. It does not inspect a phone or qualify installation. Duplicate stock paths and conflicting keep/removal paths are refused. Local regression tests cover the report and conflicts.
