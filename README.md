@@ -1,12 +1,14 @@
 # GoreeCloud LineageOS Modifications
 
+Internal document revision: rev.1 | Last edited: 2026-12-29T05:25:30+00:00 | External document version: 1.0.0
+
 Public customization source for OnePlus Nord N200 (`dre`, DE2117). The public [GoreeCloud/lineage-os](https://github.com/GoreeCloud/lineage-os) owns upstream ROM, recovery and GApps metadata; this repository owns original modifications, profiles and qualification evidence. No original ROM ZIP, Google APKs, proprietary blobs, device serials, credentials or signing keys are stored here.
 
 Current development target: LineageOS 24.0 / Android 17 ARM64, ROM build 2026-12-04, MindTheGapps 2026-11-27. `compatibility.json` pins exact publisher package identities. These pins cover the official files. The recovery add-on is a separate package. Any upstream package drift requires review, a matching lock, offline tests, signature and physical-device validation. Never auto-flash or automatically accept a new major Android version. Keep the stock recovery route and known-good rollback set.
 
 ## Recovery add-on
 
-One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer, Identity, Dialer, Contacts and Gallery into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development. It was installed from recovery on one phone and came through a LineageOS update there.
+One ZIP for LineageOS recovery installs GoreeCloud Launcher, APK Installer, Identity, Dialer, Contacts, Gallery, Memos and Shade into the system and keeps them when LineageOS updates. A second ZIP removes them. APKs are supplied at build time and are not stored here. How it works, how to build, install and undo it: [recovery add-on](docs/RECOVERY-ADD-ON.md). It is in development. It was installed from recovery on one phone and came through a LineageOS update there.
 
 ## Documents
 
@@ -26,6 +28,10 @@ This repository's own code, documents and assets are under the MIT license; see 
 Run `python3 -B tools/check_compatibility.py` to compare the pinned package identities with the current public manifest (or `--manifest PATH` for offline checks). The [compatibility workflow](https://github.com/GoreeCloud/lineage-os-mods/actions/workflows/compatibility.yml) runs daily at 12:53 UTC, on pushes, and on manual dispatch. A mismatch or unavailable manifest fails the workflow. The upstream repository separately checks publisher drift, so a matching public pin is not proof that a newer upstream candidate does not exist. Never auto-update the compatibility lock merely to turn CI green. Preserve prior locks in Git history, qualify an exact candidate, record evidence and update deliberately.
 
 Run `python3 -B -m unittest discover -s tests -v` and `python3 -B tools/bootanimation.py /private/path/bootanimation.zip`. The generated 720x1600, 12 FPS, 12-frame Android animation asset is deterministic in the tested environment, not a recovery update. No overwrite; use a new output path. Review actual boot rendering, AVB/signing and installation/removal on the exact device before inclusion in a flashable package.
+
+## Modification preview
+
+Run `python3 -B -m tools.addon preview` from the repository root. This offline JSON report describes the reviewed manifest: app identities, intended file changes, privileged permission allowlists, stock removals and OTA keep entries. It does not contact a phone, verify APKs, qualify a ROM or authorize installation. Optional private keep/drop lists must not be published. A stock removal conflicting with a keep entry is refused before building.
 
 ## Resource pack v1
 

@@ -1,5 +1,7 @@
 # Changes
 
+Internal document revision: rev.1 | Last edited: 2026-12-29T05:25:30+00:00 | External document version: 1.0.0
+
 ## 0.7.0-dev.1 — December 27, 2026
 
 - Changed: GoreeCloud Shade 0.2.0-dev, with an own status bar, in blue. It needs one more system permission, `DUMP`, to learn whether the page behind the bar is light.
@@ -83,3 +85,7 @@ Never installed. Replaced by 0.1.0-dev.2.
 ## December 9, 2026
 
 - Compatibility list, daily check, boot animation generator and resource pack.
+
+## Unreleased development changes
+
+Added read-only manifest preview and refused conflicting stock-removal/keep paths and duplicate stock paths. No recovery script or shipped manifest change. No release or deployment.

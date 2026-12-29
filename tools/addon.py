@@ -68,13 +68,17 @@ def load_config(path=ADDON / "addon.json"):
             raise ValueError(f"system permissions not accepted: {app['package']}")
         names.add(app["name"])
         packages.add(app["package"])
+    stock_paths_seen = set()
     for stock in config.get("stock_removed", []):
-        if not re.fullmatch(r"(product|system_ext)/(priv-)?app/[A-Za-z0-9._+-]+", stock["path"]) or ".." in stock["path"]:
+        if not re.fullmatch(r"(product|system_ext)/(priv-)?app/[A-Za-z0-9._+-]+", stock["path"]) or ".." in stock["path"] or "." in stock["path"].split("/"):
             raise ValueError(f"not an app folder: {stock['path']}")
         if not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][A-Za-z0-9_]*)+", stock["package"]):
             raise ValueError(f"invalid package: {stock['package']}")
         if stock["package"] in packages or stock["path"].rsplit("/", 1)[-1] in names:
             raise ValueError(f"both installed and removed: {stock['package']}")
+        if stock["path"] in stock_paths_seen:
+            raise ValueError("stock removal path listed twice")
+        stock_paths_seen.add(stock["path"])
         packages.add(stock["package"])
     for entry in config.get("replaced", []):
         if entry["path"] != REPLACED or not HEX64.fullmatch(entry["sha256"]) or entry["source"] != Path(entry["source"]).name:
@@ -115,6 +119,10 @@ def extra_files(config):
     return files
 
 
+def overlaps(a, b):
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
 def read_keep(path, own=()):
     """Folders or files already on the phone that the update script must keep."""
     if path is None:
@@ -124,9 +132,9 @@ def read_keep(path, own=()):
         entry = line.strip()
         if not entry or entry.startswith("#"):
             continue
-        if ".." in entry or not re.fullmatch(r"(product|system_ext)(/[A-Za-z0-9._+-]+){2,}", entry):
+        if ".." in entry or "." in entry.split("/") or not re.fullmatch(r"(product|system_ext)(/[A-Za-z0-9._+-]+){2,}", entry):
             raise ValueError(f"invalid keep entry: {entry}")
-        if any(p == entry or p.startswith(entry + "/") for p in own):
+        if any(overlaps(p, entry) for p in own):
             raise ValueError(f"the add-on installs this itself: {entry}")
         if entry not in entries:
             entries.append(entry)
@@ -142,16 +150,63 @@ def read_drop(path, own=(), keep=()):
         entry = line.strip()
         if not entry or entry.startswith("#"):
             continue
-        if ".." in entry or not re.fullmatch(
+        if ".." in entry or "." in entry.split("/") or not re.fullmatch(
                 r"(product|system_ext)/(priv-)?app/[A-Za-z0-9._+-]+|product/etc/sysconfig/[A-Za-z0-9._+-]+\.xml", entry):
             raise ValueError(f"cannot be removed: {entry}")
-        if any(p == entry or p.startswith(entry + "/") for p in own):
+        if any(overlaps(p, entry) for p in own):
             raise ValueError(f"the add-on installs this itself: {entry}")
-        if any(k == entry or k.startswith(entry + "/") for k in keep):
+        if any(overlaps(k, entry) for k in keep):
             raise ValueError(f"both kept and removed: {entry}")
         if entry not in entries:
             entries.append(entry)
     return entries
+
+
+def validate_keep_stock(config, keep):
+    """Refuse a backup entry that would be removed by the OTA script."""
+    if any(overlaps(k, stock) for k in keep for stock in stock_paths(config)):
+        raise ValueError("a stock removal overlaps a kept path")
+
+
+def modification_preview(config, keep=(), drop=()):
+    """Describe the reviewed manifest only; never infer device state."""
+    validate_keep_stock(config, keep)
+    apps = sorted(config["apps"], key=lambda a: a["package"])
+    files = [
+        {"path": app_path(a), "operation": "install-apk", "sha256": a["sha256"]}
+        for a in apps
+    ]
+    files += [
+        {"path": permission_path(a), "operation": "write-allowlist",
+         "sha256": sha256(permission_list(a))}
+        for a in apps if a.get("privileged")
+    ]
+    files += [
+        {"path": e["path"], "operation": "replace", "sha256": e["sha256"]}
+        for e in config.get("replaced", [])
+    ]
+    files += [
+        {"path": SCRIPT_PATH, "operation": "generate-ota-script"},
+        {"path": RECEIPT_PATH, "operation": "generate-install-receipt"},
+    ]
+    return {
+        "schema": 1,
+        "scope": "manifest-intent-only",
+        "device_verified": False,
+        "install_authorized": False,
+        "version": config["version"],
+        "target": config["target"],
+        "apps": [{"package": a["package"], "version_name": a["version_name"],
+                  "version_code": a["version_code"], "signer_sha256": a["signer_sha256"],
+                  "privileged": a.get("privileged", False),
+                  "permissions": sorted(a.get("permissions", []))} for a in apps],
+        "files": sorted(files, key=lambda f: f["path"]),
+        "stock_removals": sorted(stock_paths(config)),
+        "additional_removals": sorted(set(drop) - set(stock_paths(config))),
+        "ota_keep": sorted(set(keep)),
+        "limitations": ["No device, APK, ROM or recovery validation performed",
+                        "No rollback or installation authorization established"],
+    }
 
 
 def build_tools(explicit=None):
@@ -243,6 +298,7 @@ def package_bytes(config, mode, apks=None, keep=(), drop=()):
     """apks maps a package name to its already checked bytes."""
     entries = [("lib.sh", (ADDON / "recovery/lib.sh").read_bytes())]
     if mode == "install":
+        validate_keep_stock(config, keep)
         payload = {app_path(a): apks[a["package"]] for a in config["apps"]} | extra_files(config)
         payload[SCRIPT_PATH] = update_script(sorted(payload) + [RECEIPT_PATH], keep, stock_paths(config))
         drop = [*drop, *(p for p in stock_paths(config) if p not in drop)]
@@ -302,11 +358,20 @@ def main():
     build.add_argument("--keep", type=Path, help="private list of other additions the update script must keep")
     build.add_argument("--drop", type=Path, help="private list of other additions to remove from the system")
     build.add_argument("--build-tools", type=Path)
+    preview = commands.add_parser("preview", help="show manifest intent as JSON without installing")
+    preview.add_argument("--keep", type=Path, help="optional private keep list")
+    preview.add_argument("--drop", type=Path, help="optional private drop list")
     check = commands.add_parser("check", help="read a finished package back")
     check.add_argument("package", type=Path)
     args = parser.parse_args()
     try:
         config = load_config()
+        if args.command == "preview":
+            own = [app_path(a) for a in config["apps"]] + [*extra_files(config), RECEIPT_PATH]
+            keep = read_keep(args.keep, own)
+            drop = read_drop(args.drop, own, keep)
+            print(json.dumps(modification_preview(config, keep, drop), indent=2, sort_keys=True))
+            return 0
         if args.command == "build":
             apks, keep, drop = {}, [], []
             if args.mode == "install":
@@ -315,6 +380,7 @@ def main():
                 own = [app_path(a) for a in config["apps"]] + [*extra_files(config), RECEIPT_PATH]
                 keep = read_keep(args.keep, own)
                 drop = read_drop(args.drop, own, keep)
+                validate_keep_stock(config, keep)
                 tools = build_tools(args.build_tools)
                 apks = {a["package"]: check_apk(a, args.apks / f"{a['package']}.apk", tools) for a in config["apps"]}
             elif args.keep or args.drop:
